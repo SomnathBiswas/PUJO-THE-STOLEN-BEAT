@@ -56,3 +56,15 @@ test("all four masking windows coincide with percussion accents", () => {
     assert(masking(b + 0.1) > 0.9);
   }
 });
+test("escape percussion adds offbeat rolls and keeps the beat clock", () => {
+  const regular = drumTrack(24000),
+    escape = drumTrack(24000, true);
+  assert.equal(escape.length, regular.length);
+  assert(escape.every((x) => Math.abs(x) < 1));
+  const energy = (arr, t) =>
+    arr.slice(t * 24000, (t + 0.06) * 24000).reduce((a, x) => a + x * x, 0);
+  for (let t = 0; t < 8; t += 2) {
+    assert(energy(escape, t + 0.315) > energy(regular, t + 0.315) * 2);
+    assert(energy(escape, t) > energy(escape, t + 0.315));
+  }
+});

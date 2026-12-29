@@ -68,17 +68,20 @@ function panel(title: string, html: string, back = true) {
 function select(name: string, options: string[], v: number) {
   return `<label>${name}<select id="${name}">${options.map((n, i) => `<option value="${i}" ${i === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
 }
+function artwork(i: number) {
+  return `<div class="still" style="--frame:${i * 25}%"><span>CHAPTER 0${i + 1} &nbsp; / &nbsp; 05</span></div>`;
+}
 function brief() {
   const [night, story] = chapters[level];
   panel(
     titles[level],
-    `<strong>0${level + 1} / 05   ·   ${night}</strong>
+    `${artwork(level)}<strong>${night}</strong>
  <p>${story}</p>
- <div class="plan"><b>01</b> Sample Dhak, Door and Tram at cyan markers with E.<br>
- <b>02</b> Throw noise to lure guards. Cross on the loud beat.<br>
- <b>03</b> Project the tones at the gold case in the order you discover. Take the contents and reach the green exit.</div>
- <p>${modes[mode]} · ${["Easy", "Normal", "Hard"][difficulty]} ${mode === 1 ? " · One detection ends the mission" : mode === 2 ? " · Four minutes to extract" : ""}</p>
- ${btn("Start mission", "Launch", true)}${btn("Hear the three sounds", "Listen")}${btn("Main menu")}`,
+ <div class="orders"><b>Capture</b><span>E at cyan markers · Dhak, Door, Tram</span>
+ <b>Distract</b><span>Throw sound between beats. Cross on the drum.</span>
+ <b>Recover</b><span>Play the discovered sequence at the gold case. Take the contents to the green exit.</span></div>
+ <div class="rules">${modes[mode]} &nbsp; / &nbsp; ${["Easy", "Normal", "Hard"][difficulty]} ${mode === 1 ? " · Stay unseen" : mode === 2 ? " · Four minutes" : ""}</div>
+ ${btn("Start mission", "Launch", true)}<div class="pair">${btn("Preview sounds", "Listen")}${btn("Main menu")}</div>`,
     false,
   );
 }
@@ -106,7 +109,7 @@ function resume() {
   view.aim = undefined;
   stick = p(0, 0);
   document.querySelector(".veil")?.remove();
-  audio.start(g.t);
+  audio.start(g.t, g.loot);
   last = audio.ctx.currentTime;
 }
 function finish() {
@@ -120,6 +123,7 @@ function finish() {
     if (!g.overloads) stats.clean = true;
     if (g.t < 240) stats.quick = true;
     if (g.docs) stats.file = true;
+    if (g.perfect.size === 5) stats.rhythm = true;
     localStorage.pujoStats = JSON.stringify(stats);
   }
   const rank =
@@ -134,8 +138,8 @@ function finish() {
             : "C · Rookie";
   panel(
     win && level === 4 ? "Case closed" : g.finished,
-    `<strong>${titles[level]} · ${time(g.t)}</strong><h3>${win ? rank + " · " + s + " pts" : "Try another approach"}</h3>
- <p>${win ? chapters[level][2] : g.finished === "Time expired" ? "Store the three tones before crossing the perimeter." : "Use a lure between beats. Crouch and break sight behind cover."}</p><p>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction</p>
+    `${win ? artwork(level) : ""}<strong>${titles[level]} · ${time(g.t)}</strong><h3>${win ? rank + " · " + s + " pts" : "Try another approach"}</h3>
+ <p>${win ? chapters[level][2] : g.finished === "Time expired" ? "Store the three tones before crossing the perimeter." : "Use a lure between beats. Crouch and break sight behind cover."}</p><p><b>On beat &nbsp; ${g.perfect.size} / 5 &nbsp; +${g.perfect.size * 75} pts</b><br>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction</p>
  ${(win && level < 4 ? btn("Next mission", "Next", true) : "") + btn("Retry", "Retry", !win) + btn(mode === 3 ? "Replay daily" : "New randomized mission", "New") + btn("Main menu")}</article>`,
     false,
   );
@@ -164,20 +168,24 @@ function act(id: string) {
       : "Dhak → Door → Tram";
     setTimeout(() => {
       button.disabled = false;
-      button.textContent = "Hear the three sounds";
+      button.textContent = "Preview sounds";
     }, 2300);
   }
   if (id === "Mission Select")
     panel(
       id,
-      select("Mission", titles, level) +
+      `<div class="chapters">${titles.map((t, i) => `<button class="chapter" data-id="chapter${i}" aria-pressed="${level === i}" style="--frame:${i * 25}%"><b>0${i + 1}</b> ${t}<span>${stats["won" + i] ? "✓" : ""}</span></button>`).join("")}</div>` +
         select("Mode", modes, mode) +
         select("Difficulty", ["Easy", "Normal", "Hard"], difficulty) +
-        `<p>Ashtami · Recover the stolen artifact.<br>Shashthi · Trace the original theft in a flashback.<br>Saptami · Scan the courier in the lanes.<br>Navami · Restore power inside the depot.<br>Dashami · Time the riverfront handoff.</p>` +
-        btn("Begin", "Begin", true),
+        btn("Briefing", "Begin", true),
     );
+  if (id.startsWith("chapter")) {
+    level = Number(id.slice(7));
+    document
+      .querySelectorAll(".chapter")
+      .forEach((o, i) => o.setAttribute("aria-pressed", String(i === level)));
+  }
   if (id === "Begin") {
-    level = +(el("Mission") as HTMLSelectElement).value;
     mode = +(el("Mode") as HTMLSelectElement).value;
     difficulty = +(el("Difficulty") as HTMLSelectElement).value;
     brief();
@@ -206,7 +214,7 @@ function act(id: string) {
   if (id === "Credits")
     panel(
       id,
-      "<p>PUJO · The Stolen Beat<br>Astra 6.3 Game Builders Challenge 2026</p><p>Original procedural city and synthesized percussion. Title illustration generated with OpenAI. Built with Three.js. Cinzel, Barlow Condensed and Noto Sans Bengali under the SIL Open Font License.</p>",
+      "<p>PUJO · The Stolen Beat<br>Astra 6.3 Game Builders Challenge 2026</p><p>Original procedural city and synthesized percussion. Chapter and title illustrations generated with OpenAI. Built with Three.js. Cinzel, Barlow Condensed and Noto Sans Bengali under the SIL Open Font License.</p>",
     );
   if (id === "Achievements")
     panel(
@@ -216,6 +224,7 @@ function act(id: string) {
         ["clean", "Steady hands · no overload"],
         ["quick", "Under four minutes"],
         ["file", "Evidence recovered"],
+        ["rhythm", "In time · five beat bonuses in one heist"],
         ...titles.map((t, i) => ["won" + i, t]),
       ]
         .map(([k, n]) => `<p>${stats[k] ? "◆" : "◇"} &nbsp; ${n}</p>`)
@@ -225,7 +234,7 @@ function act(id: string) {
     panel(
       id,
       `<p>A syndicate has hidden a stolen museum artifact in the Rajbari. Use ECHO-01 to get it back before Dashami.</p><p><b>WASD</b> Move · Shift sprint · C crouch · E interact<br><b>Space</b> Store your own noise · Q inventory · R mix<br><b>Tab</b> Map · Esc pause · T skip guide</p>
- <p>Sample cyan stations with E. Wheel to select, hold right mouse and click left to project within 15 m. On touch, press Aim then tap the ground. Lure guards during silence and cross on the loud beat. Avoid the cones.</p>
+ <p>Open each perimeter and hall barrier on the gold beat for +75 each. Play each correct lock tone on a separate beat for +75 each. Use 1, 2, 3 or tap the tones near the case.</p><p>Sample cyan stations with E. Wheel to select, hold right mouse and click left to project within 15 m. On touch, press Aim then tap the ground. Lure guards during silence and cross on the loud beat. Avoid the cones.</p>
  <p>Enter by the gate, west glass or east vault. Find the three tones on the map. Project them onto the gold case in order. Press E there and again at the green exit.</p>`,
     );
   if (id === "Pause")
@@ -269,6 +278,26 @@ function act(id: string) {
     const ok = g.echo.mix();
     resume();
     g.tell(ok ? "Mixed · " + g.echo.selected : "Select a compatible pair");
+  }
+  if (id.startsWith("tone")) {
+    const slot = Number(id.slice(4));
+    const n = g.sequence[slot];
+    if (!g.known.has(n)) {
+      g.tell("Sample the missing tone or inspect the lock");
+      return;
+    }
+    const index = g.echo.bag.indexOf(n);
+    if (index === -1) {
+      g.tell("Resample " + n + " at a cyan marker");
+      return;
+    }
+    g.echo.index = index;
+    if (dist(g.player, g.vault) < 3.2 && !g.loot && g.step < 3)
+      g.release(g.vault);
+    else {
+      audio.play(n);
+      g.tell("Selected · " + n);
+    }
   }
   if (id === "E") {
     if (!g.prompt) g.tell("Move closer to a marker");
@@ -314,6 +343,7 @@ root.onclick = (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>("[data-id]")
     ?.dataset.id;
   if (!id) return;
+  if (id.startsWith("tone") && e.detail > 0) return;
   if (page === "Paused" && id === "Pause") return;
   audio ??= new AudioEngine();
   audio.ctx.resume();
@@ -345,6 +375,7 @@ onkeydown = (e) => {
   }
   if (k === "tab" || k === " ") e.preventDefault();
   keys.add(k);
+  if (["1", "2", "3"].includes(k)) act("tone" + (+k - 1));
   const id: Record<string, string> = {
     q: "Inventory",
     e: "E",
@@ -378,7 +409,7 @@ onpointerdown = (e) => {
   if (page) return;
   const target = e.target as HTMLElement;
   const action = target.closest<HTMLElement>("button")?.dataset.id;
-  if (action === "Pause" || action === "Skip") {
+  if (action === "Pause" || action === "Skip" || action?.startsWith("tone")) {
     e.preventDefault();
     act(action);
     return;
@@ -448,13 +479,18 @@ function hud() {
   const a = g.player,
     e = g.echo;
   const touch = matchMedia("(pointer: coarse)").matches;
-  el("beat").classList.toggle("loud", g.mask > 0.7);
+  el("hud").classList.toggle(
+    "pursuit",
+    g.guards.some((o) => o.state === "Chase"),
+  );
+  el("beat").classList.toggle("loud", g.onBeat);
+  const close = dist(a, g.vault) < 3.2 && !g.loot && g.step < 3;
   el("task").innerHTML =
     `<b>${titles[level].toUpperCase()}</b> · ${modes[mode]}<br>${g.objective}<br><small>${g.docs ? "✓" : "◇"} Evidence &nbsp; ${g.alerts ? "×" : "◇"} Ghost &nbsp; ${g.overloads ? "×" : "◇"} Clean</small>`;
   el("status").innerHTML =
     `${time(mode === 2 ? 240 - g.t : g.t)} · ${g.guards.some((o) => o.state === "Chase") ? "🔴 CHASE" : g.guards.some((o) => o.meter) ? "WATCHED" : "HIDDEN"} ${btn("II", "Pause")}`;
   el("beat").innerHTML =
-    `<strong>${g.mask > 0.7 ? "LOUD · CROSS" : "BEAT IN " + (2 - (g.t % 2)).toFixed(1) + "s"}</strong> · ${Math.round(g.mask * 100)}% MASK<progress value="${g.t % 2}" max="2"></progress>`;
+    `<strong>${g.onBeat ? "ON BEAT · +75" : g.mask > 0.7 ? "LOUD · CROSS" : "BEAT IN " + (Math.ceil((2 - (g.t % 2)) * 10) / 10).toFixed(1) + "s"}</strong> · ${Math.round(g.mask * 100)}% MASK<div class="pulse"><i style="left:${(g.t % 2) * 50}%"></i></div>`;
   el("unit").classList.toggle("high", e.load >= 80);
   el("unit").innerHTML =
     `<span style="color:${e.load >= 80 ? "salmon" : e.load >= 60 ? "gold" : "cyan"}">ECHO-01 · ${e.disabled > 0 ? "OFF " + Math.ceil(e.disabled) + "s" : e.load + " / 100"}</span><progress value="${e.load}" max="100"></progress>${g.absorb ? "ABSORB ON" : touch ? "Absorb off" : "Space · Absorb"}<br>${g.crouch ? "Crouched" : "Stamina"} · ${g.surface}<progress value="${g.stamina}" max="100"></progress>`;
@@ -471,20 +507,25 @@ function hud() {
     "Reach the inner hall",
   ];
   const code = g.code;
-  el("tip").innerHTML = map
-    ? `Gold case · Green exit · Cyan samples<br>${code}<br>◇ No detection · No overload · Under 4 min`
-    : g.tutorial < 7
-      ? (matchMedia("(pointer: coarse)").matches
-          ? [
-              "Use joystick · approach Dhaki",
-              "Tap E to sample",
-              "Tap C to crouch",
-              "Between beats · Aim then Lure",
-            ][g.tutorial] || tutorial[g.tutorial]
-          : tutorial[g.tutorial]) + btn("Skip", "Skip")
-      : !g.loot
-        ? `Case · ${code} · ${g.step === 3 ? "E to retrieve" : "Aim at ◆ · release in order"}`
-        : "Return to the green circle · E";
+  if (map || g.loot || g.step === 3 || (g.tutorial !== 7 && !close))
+    el("tip").innerHTML = map
+      ? `Gold case · Green exit · Cyan samples<br>${code}<br>◇ No detection · No overload · Under 4 min`
+      : g.tutorial < 7
+        ? (matchMedia("(pointer: coarse)").matches
+            ? [
+                "Use joystick · approach Dhaki",
+                "Tap E to sample",
+                "Tap C to crouch",
+                "Between beats · Aim then Lure",
+              ][g.tutorial] || tutorial[g.tutorial]
+            : tutorial[g.tutorial]) + btn("Skip", "Skip")
+        : !g.loot
+          ? `Case · ${code} · ${g.step === 3 ? "E to retrieve" : "Aim at ◆ · release in order"}`
+          : "Return to the green circle · E";
+  if (!map && !g.loot && g.step < 3 && (g.tutorial === 7 || close)) {
+    const toneMarkup = `<div class="tones">${g.sequence.map((n, i) => btn((i < g.step ? "✓" : String(i + 1)) + " · " + (g.known.has(n) ? n : "?"), "tone" + i).replace('class=""', 'class="' + (g.echo.bag.includes(n) ? "stored" : "") + (i === g.step ? " next" : "") + '"')).join("")}</div><small>${close ? (touch ? "Tap a tone" : "Press 1, 2, 3") + " in order on separate beats" : g.missing.length ? "Sample missing tones · follow the gold ring" : "Approach the gold case or project from cover"}</small>`;
+    if (el("tip").innerHTML !== toneMarkup) el("tip").innerHTML = toneMarkup;
+  }
   el("notice").textContent = g.t < g.until ? g.note : "";
   el("use").textContent = g.prompt ? "E · " + g.prompt : "";
   let labels = "";
@@ -493,11 +534,12 @@ function hud() {
     labels += `<span style="left:${v.x}px;top:${v.z}px;color:${color}">${s}</span>`;
   }
   for (const [n, x, z] of g.sources)
-    label(
-      p(x, z),
-      (g.known.has(n) ? g.sequence.indexOf(n) + 1 + " · " : "◉ ") + n,
-      g.missing.includes(n) ? "var(--cyan)" : "#b1c5de",
-    );
+    if (!g.loot && (dist(a, p(x, z)) < 7 || g.missing.includes(n)))
+      label(
+        p(x, z),
+        (g.known.has(n) ? g.sequence.indexOf(n) + 1 + " · " : "◉ ") + n,
+        g.missing.includes(n) ? "var(--cyan)" : "#b1c5de",
+      );
   const listening = view.aim ? g.listeners(view.aim) : [];
   if (view.aim) {
     const ok = dist(a, view.aim) <= 15 && !g.world.hit(view.aim, 0.05);
@@ -526,7 +568,7 @@ function hud() {
   if (g.tutorial === 3) label(p(-5, 6), "◎ Lure", "orange", 0);
   if (level === 2 && !g.scanned) label(g.courier, "Courier", "orange");
   if (level === 3 && !g.scanned) label(p(-9, 1), "Relay", "orange");
-  label(g.exit, "Extraction", "#78ff99");
+  if (g.loot) label(g.exit, "Extraction", "#78ff99");
   for (const b of g.world.blocks)
     if (!b.open && ["Glass", "Door", "Vault", "Gate"].includes(b.kind))
       label(b, b.kind, "#ffdb8e", 2.3);
@@ -591,7 +633,8 @@ function loop() {
         0.938 * z - 0.347 * x,
         keys.has("shift"),
       );
-    if (now - previousTime > 0.25) audio.start(g.t);
+    if (now - previousTime > 0.25 || audio.escaping !== g.loot)
+      audio.start(g.t, g.loot);
     view.draw(g, dt);
     hud();
     if (g.finished) finish();

@@ -13,3 +13,7 @@ Use Node 24 for native TypeScript stripping in the Node test runner. Vite builds
 ## Competition build
 
 src/story.ts holds the five briefings and mission outcomes. Sound discovery is stored in Game.known, independently from Echo.bag so projections consume inventory without erasing clues. Game.waypoint drives the compass and objective ring. Game.listeners and guard reactions use the same Guard.canHear attenuation. Lock inspection plays the three cues and reveals their order. The original eight-second percussion buffer loops on the audio clock, starting from mission time when resuming. The first 420 ms in each two-second cycle has strong masking. Audio previews never enter guard hearing. Game state advances separately from visual animation, with a frame delta cap and drum resync for large stalls. The mobile HUD uses pointer capture for movement and tap aiming.
+
+## Presentation and timing
+
+The gold scoring window spans the first 320 ms of each two-second drum cycle. Game.sync limits points by stage and cycle. The longer masking window still applies outside the scoring window. The escape percussion keeps the same phase and adds offbeat hits. src/paving.ts draws a seeded ground texture at scene initialization. The chapter artwork is a five-panel sheet with frames at 25 percent CSS background-position intervals. Reduced motion disables the opening camera move.

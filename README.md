@@ -51,3 +51,9 @@ Recovery and extraction award 1,000 points each. An unseen run awards 500, no ov
 Build and serve the contents of dist over HTTPS. Vite uses relative paths for subdirectory hosting. netlify.toml supplies the build command and output directory. On another static host select Node 24, npm ci, npm run build and dist. No deployment was performed.
 
 See DEVELOPMENT_STATUS.md for test scope and known limits, PROJECT_CONTEXT.md for architecture and ASSET_LICENSES.md for licensing.
+
+## Gold beat challenge
+
+Aim for the gold section of the timing strip. With absorption off, open a perimeter barrier and an inner barrier on the downbeat. Near the case, tap the three numbered tones or press 1, 2 and 3 on successive downbeats. The slots refer to the discovered order, which changes with the seed. You can also project manually from cover. Each of these five timed actions adds 75 points once, with a maximum of one bonus per beat. Earn all five in a successful run to unlock In Time. Collecting the objective adds a faster roll to the percussion without moving the timing window.
+
+See SUBMISSION.md for the short pitch and demo route.

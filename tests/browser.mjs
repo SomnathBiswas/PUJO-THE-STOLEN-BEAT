@@ -51,6 +51,7 @@ try {
     await page.uncheck("#mute");
     await click("Back");
     await click("Play");
+    if (!mobile) await page.screenshot({ path: "/tmp/brief.jpg" });
     await click("Listen");
     await page.waitForFunction(() => window.peak > 0.01);
     await click("Launch");
@@ -122,6 +123,20 @@ try {
       await page.keyboard.press("Escape");
       await click("Main menu");
       await page.waitForSelector("nav");
+      await click("Mission Select");
+      for (let i = 0; i < 5; i++) {
+        await click("chapter" + i);
+        assert.equal(
+          await page
+            .locator(".chapter[aria-pressed=true]")
+            .getAttribute("data-id"),
+          "chapter" + i,
+        );
+      }
+      await click("Begin");
+      await page.waitForSelector("article h2:has-text('The Final Procession')");
+      await page.screenshot({ path: "/tmp/ferry.jpg" });
+      await click("Main menu");
     }
     assert.deepEqual(errors, []);
     console.log(mobile ? "Touch controls passed" : "Desktop flow passed");

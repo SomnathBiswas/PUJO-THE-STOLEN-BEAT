@@ -4,11 +4,11 @@ The build has five chapters linked by story briefings, a bronze sun disc theft, 
 
 ## Automated checks
 
-- npm test passes 14 tests. The normal-mode Rajbari test uses seed 1. Museum, Lanes, Blackout and Procession use seeds 8, 2, 8 and 8. All five run from the street through key sampling, west ingress, chapter-specific requirements, vault release, pickup and extraction with guards active. These are direct simulations, not complete browser playthroughs. Separate checks cover gate and elevated crossings.
-- Tests also cover 500 seed/layout placements, A* routes, collisions, vision and hearing, lure memory, conservation, masking, lock playback, loss and retry. The drum test checks peak headroom and the relative energy of strong, secondary and quiet beats in all four bars.
-- TypeScript and production Vite build pass. Vite reports one large JS chunk, approximately 604 kB before compression or 158 kB gzip.
+- npm test passes 17 tests. The normal-mode Rajbari test uses seed 1. Museum, Lanes, Blackout and Procession use seeds 8, 2, 8 and 8. All five run from the street through key sampling, west ingress, chapter-specific requirements, vault release, pickup and extraction with guards active. These are direct simulations, not complete browser playthroughs. Separate checks cover gate and elevated crossings.
+- Tests also cover 500 seed/layout placements, A* routes, collisions, vision and hearing, lure memory, conservation, masking, lock playback, loss and retry. The drum test checks peak headroom and the relative energy of strong, secondary and quiet beats in all four bars. Additional tests cover stage bonus limits, on-beat sound consumption and escape percussion.
+- TypeScript and production Vite build pass. Vite reports one large JS chunk, approximately 609 kB before compression or 160 kB gzip.
 - Browser tests target system Chromium with WebGL software rendering. The audio probe samples the final Web Audio signal. Signal presence and automated envelope tests cannot assess how the mix sounds on speakers.
-- Production browser run passed without page or console errors. Verified settings persistence, briefing sound previews, live audio output, desktop movement, sample selection, projection, retry, return to menu, and emulated touch movement, sampling, tap projection, crouch and absorption.
+- Production browser run passed without page or console errors. Verified settings persistence, briefing sound previews, live audio output, desktop movement, sample selection, projection, retry, return to menu, selection of all five chapter cards, the final briefing, and emulated touch movement, sampling, tap projection, crouch and absorption.
 
 ## Remaining competition checks
 

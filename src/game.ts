@@ -291,7 +291,14 @@ export class Game {
     } else {
       const b = this.nearBlock()!;
       b.open = true;
-      this.action(s === "Glass" ? "Glass" : s === "Vault" ? "Run" : "Door");
+      if (this.onBeat && !this.absorb) {
+        this.play(
+          s === "Glass" ? "Glass" : s === "Vault" ? "Run" : "Door",
+          this.player,
+        );
+        this.sync(b.z > 0 ? "perimeter" : "hall", b);
+      } else
+        this.action(s === "Glass" ? "Glass" : s === "Vault" ? "Run" : "Door");
       if (s === "Glass") {
         this.shattered.push({ ...b, t: this.t });
         if (this.mask > 0.7) this.tutorial = 6;
@@ -301,6 +308,12 @@ export class Game {
   listeners(a: Point) {
     const n = this.echo.selected;
     if (!n || dist(a, this.player) > 15 || this.world.hit(a, 0.05)) return [];
+    if (
+      this.onBeat &&
+      dist(a, this.vault) < 2.4 &&
+      n === this.sequence[this.step]
+    )
+      return [];
     return this.guards.filter((o) =>
       o.canHear(this.world, a, sounds[n][1], n === "Alarm" ? 0 : this.mask),
     );
@@ -321,7 +334,15 @@ export class Game {
     const heard = this.listeners(a).length;
     const n = this.echo.take();
     this.releases++;
-    this.noise(n, a, true);
+    const clean =
+      this.onBeat &&
+      !this.loot &&
+      dist(a, this.vault) < 2.4 &&
+      n === this.sequence[this.step];
+    if (clean) {
+      this.play(n, a);
+      this.wave(a, 2.4);
+    } else this.noise(n, a, true);
     if (n === "Thunder" || n === "Parade") this.boost = n === "Thunder" ? 5 : 2;
     if (this.tutorial < 4) this.tutorial = 4;
     this.tell(
@@ -337,6 +358,10 @@ export class Game {
       if (n === this.sequence[this.step]) {
         this.known.add(n);
         this.step++;
+        if (clean) {
+          this.sync("lock" + this.step, a);
+          return;
+        }
         this.play("Accepted", this.player, false, 1, 0.19);
         this.tell(
           this.step === 3
@@ -438,6 +463,20 @@ export class Game {
     }
     if (this.mode === 2 && this.t >= 240) this.finished = "Time expired";
   }
+  perfect = new Set<string>();
+  lastSync = -1;
+  get onBeat() {
+    return this.t % 2 < 0.32;
+  }
+  sync(key: string, where: Point) {
+    if (this.perfect.has(key) || this.lastSync === Math.floor(this.t / 2))
+      return;
+    this.lastSync = Math.floor(this.t / 2);
+    this.perfect.add(key);
+    this.wave(where, 4, 0xffce60);
+    this.play("Accepted", where);
+    this.tell("On beat · +75");
+  }
   get score() {
     return (
       +this.loot * 1000 +
@@ -446,6 +485,7 @@ export class Game {
       (this.overloads ? -150 * this.overloads : 300) +
       +this.docs * 200 +
       50 * this.distractions.size +
+      75 * this.perfect.size +
       Math.max(0, 500 - Math.floor(this.t * 2)) -
       100 * this.alarms
     );

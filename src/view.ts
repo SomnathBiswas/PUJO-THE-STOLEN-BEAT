@@ -1,3 +1,4 @@
+import { paving } from "./paving";
 import * as T from "three";
 import { Game } from "./game.ts";
 import { p, rng, height, dist, type Point } from "./world.ts";
@@ -49,15 +50,34 @@ function part(
 }
 function person(c: number, hero = false, guard = false) {
   const g = new T.Group();
-  for (const s of [-1, 1]) part(g, s * 0.145, 0.39, 0, 0.21, 0.78, 0.24, blue);
+  for (const s of [-1, 1]) {
+    const leg = new T.Group();
+    leg.position.set(s * 0.145, 0.76, 0);
+    g.add(leg);
+    part(leg, 0, -0.36, 0, 0.21, 0.7, 0.24, blue);
+    if (hero || guard) part(leg, 0, -0.675, 0.05, 0.24, 0.15, 0.36, 0x191424);
+  }
   part(g, 0, 1, 0, 0.59, 0.72, 0.36, c, cyl);
   part(g, 0, 1.52, 0, 0.39, 0.44, 0.39, 0xae6546, cyl);
   part(g, 0, 1.74, -0.03, 0.46, 0.19, 0.46, guard ? blue : 0x170f19, cyl);
-  for (const s of [-1, 1]) part(g, s * 0.339, 1, 0, 0.155, 0.6, 0.19, c, cyl);
+  for (const s of [-1, 1]) {
+    const arm = new T.Group();
+    arm.position.set(s * 0.335, 1.29, 0);
+    g.add(arm);
+    part(arm, 0, -0.25, 0, 0.18, 0.56, 0.2, c, cyl);
+    if (hero || guard)
+      part(arm, 0, -0.57, 0.04, 0.14, 0.21, 0.16, 0xb5714a, cyl);
+  }
   if (hero || guard) {
     part(g, 0, 1.33, 0, 0.61, 0.16, 0.43, red, cyl);
     part(g, -0.14, 1, -0.23, 0.17, 0.68, 0.08, red).rotation.z = -0.21;
     part(g, 0.08, 1.12, -0.23, 0.23, 0.23, 0.12, hero ? cyan : red, orb, true);
+  }
+  if (hero) {
+    part(g, 0.03, 1, -0.19, 0.12, 0.8, 0.06, 0x865237).rotation.z = -0.57;
+    part(g, 0.175, 0.79, -0.21, 0.34, 0.31, 0.15, 0x623322);
+    part(g, 0, 1.77, 0.09, 0.46, 0.2, 0.34, 0x201827, orb).rotation.z = 0.22;
+    part(g, 0.32, 1.14, 0.045, 0.22, 0.09, 0.23, cyan, cyl, true);
   }
   if (guard) part(g, 0, 1.63, 0.21, 0.45, 0.06, 0.09, red, box, true);
   return g;
@@ -65,7 +85,7 @@ function person(c: number, hero = false, guard = false) {
 function animate(g: T.Group, t: number, amount: number) {
   for (const i of [0, 1, 5, 6])
     g.children[i].rotation.x =
-      Math.sin(t + (i % 2 ? Math.PI : 0)) * amount * (i > 1 ? -0.65 : 1);
+      Math.sin(t + (i % 2 ? Math.PI : 0)) * amount * (i > 1 ? 0.65 : 1);
 }
 export class View {
   renderer = new T.WebGLRenderer({
@@ -109,6 +129,7 @@ export class View {
       if (o instanceof T.InstancedMesh) o.dispose();
       if (o instanceof T.Mesh && o.userData.dynamic) {
         o.geometry.dispose();
+        o.material.map?.dispose();
         o.material.dispose();
       }
     });
@@ -176,24 +197,42 @@ export class View {
       scene.add(l);
       this.lamps.push(l);
     };
-    for (let i = -16; i <= 16; i++)
-      for (let j = -21; j <= 20; j++) {
-        const v = Math.floor(random() * 9) * 0x010101;
-        make(
-          i,
-          -0.09,
-          j,
-          0.995,
-          0.16,
-          0.996,
-          (j < -4
-            ? 0x633b38
-            : j === 4
-              ? 0x243f60
-              : Math.abs(i) > 11
-                ? 0x264348
-                : 0x303553) + v,
-        );
+    scene.add(paving(g.level));
+    // Draped strings of marigolds across the festival gate.
+    for (const z of [9, -4])
+      for (const side of [-1, 1]) {
+        const x = side * 2.18;
+        for (let i = 0; i < 32; i++) {
+          make(
+            x,
+            3.8 - i * 0.113,
+            z + 0.44,
+            0.18,
+            0.17,
+            0.18,
+            i % 7 < 2 ? 0xbf263c : 0xff9418,
+            orb,
+          );
+          const u = i / 31;
+          make(
+            x * (1 - u),
+            3.67 - 0.62 * Math.sin(Math.PI * u),
+            z + 0.55,
+            0.122,
+            0.13,
+            0.13,
+            i % 6 ? 0xffbc18 : 0xd53823,
+            orb,
+          );
+        }
+      }
+    for (const s of [-1, 1])
+      for (const x of [3, 5, 7, 9, 11]) {
+        make(s * x, 2.5, 9.52, 0.075, 1.1, 0.08, blue);
+        make(s * x, 2.28, 9.55, 0.35, 0.51, 0.35, 0xff7436, cyl, true);
+        for (const y of [2.01, 2.56])
+          make(s * x, y, 9.55, 0.39, 0.08, 0.39, 0x71372b, cyl);
+        bulb(s * x, 2, 9.56);
       }
     for (const z of [16.4, 17.7]) make(0, 0.01, z, 34, 0.03, 0.09, 0xada7a5);
     for (let i = 0; i < 85; i++)
@@ -606,7 +645,8 @@ export class View {
     if (g.level === 2) scene.add(this.runner);
     for (let i = 0; i < 19; i++)
       this.shards.push(part(scene, 0, 0, 0, 0.05, 0.13, 0.06, cyan, box, true));
-    this.track.set(0, 0, 11.8);
+    this.track.set(0, 0, 14.8);
+    this.hero.rotation.y = Math.PI;
   }
   car(parent: T.Group, x: number, z: number) {
     part(parent, x, 0.69, z, 4, 0.78, 1.8, gold);
@@ -686,7 +726,13 @@ export class View {
     }
     r.shadowMap.enabled = quality !== "Low";
     this.sun.intensity = g.dark ? 0.36 : 1.74;
-    const h = (prefs.zoom / 2) * Math.max(1, (0.68 * innerHeight) / innerWidth),
+    const intro = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : Math.max(0, 1 - t / 1.85) ** 3;
+    const h =
+        (1 - 0.34 * intro) *
+        (prefs.zoom / 2) *
+        Math.max(1, (0.68 * innerHeight) / innerWidth),
       w = (h * innerWidth) / innerHeight;
     this.glowMat.size = (innerHeight * 0.52) / h;
     this.glowMat.opacity = g.dark ? 0.09 : 0.57 + 0.06 * Math.cos(t * 3);
@@ -710,15 +756,33 @@ export class View {
     });
     c.updateProjectionMatrix();
     this.track.lerp(
-      this.focus.set(a.x * 0.87, 0, Math.max(-16, Math.min(11.8, a.z))),
+      this.focus.set(
+        a.x * 0.87,
+        0,
+        Math.max(-16, Math.min(11.8 + 3 * intro, a.z)),
+      ),
       1 - Math.exp(-dt * 7),
     );
-    c.position.copy(this.track).add(new T.Vector3(10, 34, 27));
+    c.position.copy(this.track).add(new T.Vector3(10, 34 - 14 * intro, 27));
     c.lookAt(this.track);
     c.updateMatrixWorld();
-    this.hero.position.set(a.x, height(a) + (g.acting > 0 ? 0.14 : 0), a.z);
+    this.hero.position.set(
+      a.x,
+      height(a) +
+        (g.acting > 0
+          ? 0.25 * Math.sin((Math.PI * g.acting) / 0.3)
+          : 0.027 *
+            Math.abs(Math.sin(11 * t)) *
+            Math.min(1, Math.hypot(g.velocity.x, g.velocity.z))),
+      a.z,
+    );
     this.hero.scale.y = (g.crouch ? 0.68 : 1) - Math.max(g.acting, 0) * 0.6;
-    this.hero.rotation.y = g.angle;
+    this.hero.rotation.y +=
+      Math.atan2(
+        Math.sin(g.angle - this.hero.rotation.y),
+        Math.cos(g.angle - this.hero.rotation.y),
+      ) *
+      (1 - Math.exp(-dt * 21));
     this.hero.children[8].rotation.x =
       0.12 +
       Math.sin(9 * t) * 0.14 +
@@ -728,6 +792,9 @@ export class View {
       t * 11,
       Math.min(0.85, Math.hypot(g.velocity.x, g.velocity.z) * 0.16),
     );
+    if (g.acting > 0)
+      this.hero.children[6].rotation.x =
+        -1.45 * Math.sin((Math.PI * g.acting) / 0.3);
     for (const [b, m] of this.doorMeshes) m.visible = !b.open;
     const glass = g.shattered.at(-1);
     this.shards.forEach((m, i) => {
@@ -748,8 +815,8 @@ export class View {
       animate(this.runner, t * 9, 0.55);
     }
     for (const o of this.drummers) {
-      o.children[5].rotation.x = 1.2 + Math.cos(t * Math.PI * 4) * 0.6;
-      o.children[6].rotation.x = 1.2 - Math.cos(t * Math.PI * 4) * 0.6;
+      o.children[5].rotation.x = -1.2 + Math.cos(t * Math.PI * 4) * 0.6;
+      o.children[6].rotation.x = -1.2 - Math.cos(t * Math.PI * 4) * 0.6;
     }
     this.beacon.visible = !g.loot;
     this.beacon.position.set(
@@ -851,7 +918,15 @@ export class View {
     if (!g.loot) circle(g.vault, 2.4, g.step === 3 ? cyan : gold, 0.47);
     if (g.tutorial === 3) circle(p(-5, 6), 0.7 + 0.21 * Math.sin(t * 5), gold);
     if (g.level === 3 && !g.scanned) circle(p(-9, 1), 1.7, gold);
-    circle(g.exit, 1.55, 0x54fd91);
+    if (g.loot) circle(g.exit, 1.55, 0x54fd91);
+    const [goal, target] = g.waypoint;
+    if (goal !== "Gate" && goal !== "Case")
+      circle(
+        target,
+        0.76 + 0.16 * Math.sin(t * 4),
+        g.loot ? 0x54fd91 : gold,
+        0.87,
+      );
     if (prefs.visual)
       for (const v of g.waves) circle(v, (t - v.t) * v.r, v.color, 1 - t + v.t);
     if (this.aim && g.echo.selected) {

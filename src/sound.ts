@@ -83,7 +83,7 @@ function innerQuality() {
     : "Medium";
 }
 // Original two-second cycles. The two heavy strikes share the masking window.
-export function drumTrack(rate: number) {
+export function drumTrack(rate: number, escape = false) {
   const data = new Float32Array(rate * 8);
   let random = 1975;
   function hit(at: number, f: number, amp: number, decay: number) {
@@ -105,6 +105,19 @@ export function drumTrack(rate: number) {
   }
   for (let bar = 0; bar < 4; bar++) {
     const base = bar * 2;
+    if (escape) {
+      // Reply to each bass stroke with a faster roll while retaining the downbeat.
+      for (const [time, hz] of [
+        [0.315, 183],
+        [0.625, 134],
+        [0.875, 198],
+        [1.185, 148],
+        [1.255, 184],
+        [1.88, 168],
+      ]) {
+        hit(base + time, hz, 0.24, 25);
+      }
+    }
     hit(base, 83, 0.94, 10);
     hit(base + 0.175, 107, 0.61, 15);
     hit(base + 0.51, 221, 0.15, 33);
@@ -131,6 +144,12 @@ export class AudioEngine {
     this.ctx.sampleRate * 8,
     this.ctx.sampleRate,
   );
+  chaseDrums = this.ctx.createBuffer(
+    1,
+    this.ctx.sampleRate * 8,
+    this.ctx.sampleRate,
+  );
+  escaping = false;
   rain = this.ctx.createGain();
   music = this.ctx.createGain();
   effects = this.ctx.createGain();
@@ -139,6 +158,7 @@ export class AudioEngine {
   constructor() {
     const c = this.ctx;
     this.drums.getChannelData(0).set(drumTrack(c.sampleRate));
+    this.chaseDrums.getChannelData(0).set(drumTrack(c.sampleRate, true));
     const noise = this.noise.getChannelData(0);
     for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1;
     const room = c.createDelay(),
@@ -169,11 +189,12 @@ export class AudioEngine {
     this.music.gain.value = prefs.music * 0.71;
     this.effects.gain.value = prefs.effects;
   }
-  start(offset: number) {
+  start(offset: number, escaping = false) {
     this.stop();
     this.mix();
     this.track = this.ctx.createBufferSource();
-    this.track.buffer = this.drums;
+    this.escaping = escaping;
+    this.track.buffer = escaping ? this.chaseDrums : this.drums;
     this.track.loop = true;
     this.track.connect(this.music);
     this.track.start(0, offset % 8);

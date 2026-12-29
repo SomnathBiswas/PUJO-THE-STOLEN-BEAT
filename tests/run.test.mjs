@@ -149,3 +149,31 @@ test("inspection replays the permutation and reveals missing clues", () => {
   assert.equal(g.code, g.sequence.join(" → "));
   assert.equal(g.echo.load, 0);
 });
+
+test("gold beat masks entry and scores only once per barrier group", () => {
+  const game = new Game(0, 52);
+  game.player = p(0, 10);
+  game.tick(0.11);
+  const baseline = game.score;
+  game.interact();
+  assert.equal(game.score - baseline, 75);
+  assert.equal(game.perfect.size, 1);
+  assert(!game.guards.some((o) => o.state === "Suspicious"));
+  game.player = p(-13, 10);
+  for (let i = 0; i < 120; i++) game.tick(1 / 60);
+  game.interact();
+  assert.equal(game.perfect.size, 1);
+});
+test("case rewards distinct beats and consumes every tone", () => {
+  const game = new Game(0, 42);
+  game.player = { ...game.vault };
+  for (const tone of game.sequence) {
+    game.capture(tone);
+    game.release(game.vault);
+    assert.equal(game.echo.load, 0);
+    for (let i = 0; i < 120; i++) game.tick(1 / 60);
+    game.tick(0.013);
+  }
+  assert.equal(game.perfect.size, 3);
+  assert.equal(game.step, 3);
+});
