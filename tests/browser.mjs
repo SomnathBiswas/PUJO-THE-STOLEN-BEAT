@@ -23,6 +23,24 @@ try {
         .locator('[data-id="' + id + '"]')
         .first()
         [mobile ? "tap" : "click"]();
+    await page.addInitScript(() => {
+      // Measure the actual signal routed to the browser destination.
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (target, ...args) {
+        if (target === this.context.destination) {
+          const meter = this.context.createAnalyser();
+          connect.call(this, meter);
+          const samples = new Float32Array(meter.fftSize);
+          window.peak = 0;
+          setInterval(() => {
+            meter.getFloatTimeDomainData(samples);
+            for (const sample of samples)
+              window.peak = Math.max(window.peak, Math.abs(sample));
+          }, 40);
+        }
+        return connect.call(this, target, ...args);
+      };
+    });
     await page.goto(process.env.URL || "http://localhost:5173/");
     await click("Settings");
     await page.selectOption("#Graphics", "0");
@@ -30,10 +48,44 @@ try {
     await page.reload();
     await click("Settings");
     assert(await page.isChecked("#mute"));
+    await page.uncheck("#mute");
     await click("Back");
     await click("Play");
+    await click("Listen");
+    await page.waitForFunction(() => window.peak > 0.01);
+    await click("Launch");
     await page.waitForSelector("#task");
+    await page.evaluate(() => (window.peak = 0));
+    await page.waitForFunction(() => window.peak > 0.02);
+    console.log("Game audio peak", await page.evaluate(() => window.peak));
     if (mobile) {
+      const pad = await page.locator("#stick").boundingBox();
+      const cdp = await page.context().newCDPSession(page);
+      const point = { x: pad.x + 48, y: pad.y + 48 };
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [point],
+      });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: point.x - 9, y: point.y - 25 }],
+      });
+      await page.waitForFunction(() =>
+        document.querySelector("#use").textContent.includes("Dhak"),
+      );
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await click("E");
+      await page.waitForFunction(() =>
+        document.querySelector("#bag").textContent.includes("Dhak"),
+      );
+      await click("Aim");
+      await page.touchscreen.tap(192, 415);
+      await page.waitForFunction(() =>
+        document.querySelector("#bag").textContent.includes("Empty"),
+      );
       await click("C");
       await page.waitForFunction(() =>
         document.querySelector("#unit").textContent.includes("Crouched"),
@@ -44,6 +96,7 @@ try {
       );
       await page.screenshot({ path: "/tmp/mobile.jpg" });
     } else {
+      await page.screenshot({ path: "/tmp/pujo-open.jpg" });
       await page.keyboard.down("w");
       await page.waitForFunction(() =>
         document.querySelector("#use").textContent.includes("Dhak"),

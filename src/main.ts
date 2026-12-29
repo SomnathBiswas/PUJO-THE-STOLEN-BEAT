@@ -1,3 +1,4 @@
+import { chapters } from "./story";
 import "./style.css";
 import { View } from "./view";
 import { Game, modes, targets } from "./game";
@@ -57,7 +58,7 @@ function panel(title: string, html: string, back = true) {
   page = title;
   keys.clear();
   stick = p(0, 0);
-  if (audio) audio.rain.gain.value = 0;
+  audio?.stop();
   document.querySelector(".veil")?.remove();
   root.insertAdjacentHTML(
     "beforeend",
@@ -67,14 +68,28 @@ function panel(title: string, html: string, back = true) {
 function select(name: string, options: string[], v: number) {
   return `<label>${name}<select id="${name}">${options.map((n, i) => `<option value="${i}" ${i === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
 }
+function brief() {
+  const [night, story] = chapters[level];
+  panel(
+    titles[level],
+    `<strong>0${level + 1} / 05   ·   ${night}</strong>
+ <p>${story}</p>
+ <div class="plan"><b>01</b> Sample Dhak, Door and Tram at cyan markers with E.<br>
+ <b>02</b> Throw noise to lure guards. Cross on the loud beat.<br>
+ <b>03</b> Project the tones at the gold case in the order you discover. Take the contents and reach the green exit.</div>
+ <p>${modes[mode]} · ${["Easy", "Normal", "Hard"][difficulty]} ${mode === 1 ? " · One detection ends the mission" : mode === 2 ? " · Four minutes to extract" : ""}</p>
+ ${btn("Start mission", "Launch", true)}${btn("Hear the three sounds", "Listen")}${btn("Main menu")}`,
+    false,
+  );
+}
 function start(seed = Date.now()) {
   level = Number(level);
   if (mode === 3) seed = Math.floor(Date.now() / 86400000);
   g = new Game(level, seed, difficulty, mode);
   view ??= new View();
   view.init(g);
-  g.play = (n, a, m, f) =>
-    audio.play(n, a.x - g.player.x, dist(g.player, a), m, f);
+  g.play = (n, a, m, f, delay) =>
+    audio.play(n, a.x - g.player.x, dist(g.player, a), m, f, delay);
   active = true;
   el("scene").style.visibility = "visible";
   root.innerHTML = `<div id="hud"><div id="labels"></div><div id="task" class="panel"></div><div id="status" class="panel"></div><div id="beat" class="panel"></div><div id="unit" class="panel"></div><div id="bag" data-id="Inventory" class="panel"></div><div id="tip" class="panel"></div><div id="use" data-id="E"></div><div class="panel" id="notice"></div><canvas width="340" height="440" id="map" data-id="Map"></canvas>
@@ -91,6 +106,7 @@ function resume() {
   view.aim = undefined;
   stick = p(0, 0);
   document.querySelector(".veil")?.remove();
+  audio.start(g.t);
   last = audio.ctx.currentTime;
 }
 function finish() {
@@ -117,10 +133,10 @@ function finish() {
             ? "B · Specialist"
             : "C · Rookie";
   panel(
-    g.finished,
+    win && level === 4 ? "Case closed" : g.finished,
     `<strong>${titles[level]} · ${time(g.t)}</strong><h3>${win ? rank + " · " + s + " pts" : "Try another approach"}</h3>
- <p>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction</p>
- ${btn("Retry", "Retry", true) + btn(mode === 3 ? "Replay daily" : "New randomized mission", "New") + (win && level < 4 ? btn("Next mission", "Next") : "") + btn("Main menu")}</article>`,
+ <p>${win ? chapters[level][2] : g.finished === "Time expired" ? "Store the three tones before crossing the perimeter." : "Use a lure between beats. Crouch and break sight behind cover."}</p><p>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction</p>
+ ${(win && level < 4 ? btn("Next mission", "Next", true) : "") + btn("Retry", "Retry", !win) + btn(mode === 3 ? "Replay daily" : "New randomized mission", "New") + btn("Main menu")}</article>`,
     false,
   );
 }
@@ -130,7 +146,27 @@ function act(id: string) {
     save();
     home();
   }
-  if (id === "Play") start();
+  if (id === "Play") {
+    audio.play("Dhak");
+    brief();
+  }
+  if (id === "Launch") start();
+  if (id === "Listen") {
+    audio.mix();
+    ["Dhak", "Door", "Tram"].forEach((n, i) =>
+      audio.play(n, 0, 0, false, 1, i * 0.7),
+    );
+    const button =
+      document.querySelector<HTMLButtonElement>('[data-id="Listen"]')!;
+    button.disabled = true;
+    button.textContent = prefs.mute
+      ? "Muted · check settings"
+      : "Dhak → Door → Tram";
+    setTimeout(() => {
+      button.disabled = false;
+      button.textContent = "Hear the three sounds";
+    }, 2300);
+  }
   if (id === "Mission Select")
     panel(
       id,
@@ -144,7 +180,7 @@ function act(id: string) {
     level = +(el("Mission") as HTMLSelectElement).value;
     mode = +(el("Mode") as HTMLSelectElement).value;
     difficulty = +(el("Difficulty") as HTMLSelectElement).value;
-    start();
+    brief();
   }
   if (id === "Settings")
     panel(
@@ -210,7 +246,7 @@ function act(id: string) {
   if (id === "New") start();
   if (id === "Next") {
     level++;
-    start();
+    brief();
   }
   if (id === "Resume" || id === "Back") {
     if (!active) home();
@@ -220,12 +256,13 @@ function act(id: string) {
   if (id === "Inventory")
     panel(
       "ECHO-01",
-      `<strong>${g.echo.load} / 100 · Select a sound</strong><p>${g.echo.bag.map((n, i) => btn((g.echo.index === i ? "◆ " : "") + n + " · " + sounds[n][0] + " units · " + sounds[n][1] + " m", "pick" + i)).join("") || "Empty · use E near cyan stations"}</p>` +
+      `<strong>${g.echo.load} / 100 · Select to preview</strong><p>${g.echo.bag.map((n, i) => btn((g.echo.index === i ? "◆ " : "") + n + " · " + sounds[n][0] + " units · " + sounds[n][1] + " m", "pick" + i)).join("") || "Empty · use E near cyan stations"}</p>` +
         mixes.map(([a, b, c]) => `${a} + ${b} → ${c}`).join("<br>") +
         btn("Mix selected", "Mix"),
     );
   if (id.startsWith("pick")) {
     g.echo.index = +id.slice(4);
+    audio.play(g.echo.selected);
     resume();
   }
   if (id === "Mix") {
@@ -233,15 +270,33 @@ function act(id: string) {
     resume();
     g.tell(ok ? "Mixed · " + g.echo.selected : "Select a compatible pair");
   }
-  if (id === "E") g.interact();
-  if (id === "C") g.crouch = !g.crouch;
-  if (id === "Absorb") g.absorb = !g.absorb;
+  if (id === "E") {
+    if (!g.prompt) g.tell("Move closer to a marker");
+    else g.interact();
+  }
+  if (id === "C") {
+    g.crouch = !g.crouch;
+    keys.delete("shift");
+  }
+  if (id === "Absorb") {
+    if (g.echo.disabled > 0) g.tell("Overload · wait for reset");
+    else {
+      g.absorb = !g.absorb;
+      g.tell(g.absorb ? "Absorbing · movement fills ECHO" : "Absorption off");
+      audio.play("Pulse");
+    }
+  }
   if (id === "Sprint") {
+    g.crouch = false;
     if (keys.has("shift")) keys.delete("shift");
     else keys.add("shift");
   }
   if (id === "Map") map = !map;
   if (id === "Aim") {
+    if (!g.echo.selected) {
+      g.tell("Sample a sound first");
+      return;
+    }
     aim = !aim;
     view.aim = aim ? { ...g.player } : undefined;
   }
@@ -253,6 +308,7 @@ root.oninput = (e) => {
   else if (o.type === "checkbox" || o.type === "range")
     prefs[o.id] = o.type === "checkbox" ? o.checked : +o.value;
   save();
+  audio?.mix();
 };
 root.onclick = (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>("[data-id]")
@@ -266,6 +322,19 @@ root.onclick = (e) => {
 onkeydown = (e) => {
   const k = e.key.toLowerCase();
   if (e.repeat) return;
+  if (page && document.querySelector('[data-id="Launch"]') && k === "enter") {
+    e.preventDefault();
+    act("Launch");
+    return;
+  }
+  if (
+    page &&
+    k === "escape" &&
+    (document.querySelector('[data-id="Launch"]') || g?.finished)
+  ) {
+    act("Main menu");
+    return;
+  }
   if (k === "escape" && page !== "Home") {
     act(page ? "Back" : "Pause");
     return;
@@ -322,14 +391,23 @@ onpointerdown = (e) => {
   if (target.closest("[data-id]")) return;
   if (e.button === 2) {
     aim = true;
-    view.aim = view.ground(e.clientX, e.clientY);
+    view.aim = projected(e.clientX, e.clientY);
   }
   if (e.pointerType !== "mouse" && e.button === 0 && aim) {
-    g.release(view.ground(e.clientX, e.clientY));
+    projectAt(e.clientX, e.clientY);
     aim = false;
     view.aim = undefined;
   }
 };
+function projected(x: number, y: number) {
+  const v = view.project(g.vault, 1.6);
+  const target =
+    Math.hypot(v.x - x, v.z - y) < 38 && !g.loot ? g.vault : view.ground(x, y);
+  return target;
+}
+function projectAt(x: number, y: number) {
+  g.release(projected(x, y));
+}
 onmousedown = (e) => {
   if (
     !page &&
@@ -337,7 +415,7 @@ onmousedown = (e) => {
     aim &&
     !(e.target as HTMLElement).closest("[data-id]")
   ) {
-    g.release(view.ground(e.clientX, e.clientY));
+    projectAt(e.clientX, e.clientY);
     aim = false;
     view.aim = undefined;
   }
@@ -351,7 +429,7 @@ onmouseup = (e) => {
 onpointermove = (e) => {
   if (!page) {
     if (el("stick").hasPointerCapture(e.pointerId)) joystick(e);
-    else if (aim) view.aim = view.ground(e.clientX, e.clientY);
+    else if (aim) view.aim = projected(e.clientX, e.clientY);
   }
 };
 onpointerup = onpointercancel = (e) => {
@@ -369,28 +447,30 @@ const time = (s: number) =>
 function hud() {
   const a = g.player,
     e = g.echo;
+  const touch = matchMedia("(pointer: coarse)").matches;
+  el("beat").classList.toggle("loud", g.mask > 0.7);
   el("task").innerHTML =
     `<b>${titles[level].toUpperCase()}</b> · ${modes[mode]}<br>${g.objective}<br><small>${g.docs ? "✓" : "◇"} Evidence &nbsp; ${g.alerts ? "×" : "◇"} Ghost &nbsp; ${g.overloads ? "×" : "◇"} Clean</small>`;
   el("status").innerHTML =
     `${time(mode === 2 ? 240 - g.t : g.t)} · ${g.guards.some((o) => o.state === "Chase") ? "🔴 CHASE" : g.guards.some((o) => o.meter) ? "WATCHED" : "HIDDEN"} ${btn("II", "Pause")}`;
   el("beat").innerHTML =
-    `<strong>${g.mask > 0.7 ? "LOUD · MOVE" : "BEAT IN " + (2 - (g.t % 2)).toFixed(1) + "s"}</strong> · ${Math.round(g.mask * 100)}% MASK<progress value="${g.t % 2}" max="2"></progress>`;
+    `<strong>${g.mask > 0.7 ? "LOUD · CROSS" : "BEAT IN " + (2 - (g.t % 2)).toFixed(1) + "s"}</strong> · ${Math.round(g.mask * 100)}% MASK<progress value="${g.t % 2}" max="2"></progress>`;
   el("unit").classList.toggle("high", e.load >= 80);
   el("unit").innerHTML =
-    `<span style="color:${e.load >= 80 ? "salmon" : e.load >= 60 ? "gold" : "cyan"}">ECHO-01 · ${e.disabled > 0 ? "OFF " + Math.ceil(e.disabled) + "s" : e.load + " / 100"}</span><progress value="${e.load}" max="100"></progress>${g.absorb ? "ABSORB ON" : "Space · Absorb"}<br>${g.crouch ? "Crouched" : "Stamina"} · ${g.surface}<progress value="${g.stamina}" max="100"></progress>`;
-  el("tip").style.bottom = g.tutorial < 7 ? "15%" : "";
+    `<span style="color:${e.load >= 80 ? "salmon" : e.load >= 60 ? "gold" : "cyan"}">ECHO-01 · ${e.disabled > 0 ? "OFF " + Math.ceil(e.disabled) + "s" : e.load + " / 100"}</span><progress value="${e.load}" max="100"></progress>${g.absorb ? "ABSORB ON" : touch ? "Absorb off" : "Space · Absorb"}<br>${g.crouch ? "Crouched" : "Stamina"} · ${g.surface}<progress value="${g.stamina}" max="100"></progress>`;
+  el("tip").style.bottom = touch ? "" : g.tutorial < 7 ? "15%" : "";
   el("bag").innerHTML =
-    `Q &nbsp; <strong>${e.selected ? e.selected + " · " + sounds[e.selected][1] + " m" : "Empty"}</strong> &nbsp; × ${e.bag.length}<br><small>${aim ? "Tap / click destination" : "Wheel · Select &nbsp; RMB · Aim"}</small>`;
+    `${touch ? "" : "Q &nbsp;"}<strong>${e.selected ? e.selected + " · " + sounds[e.selected][1] + " m" : "Empty"}</strong> &nbsp; × ${e.bag.length}<br><small>${aim ? "Tap / click destination" : touch ? "Tap to select · Aim" : "Wheel · Select &nbsp; RMB · Aim"}</small>`;
   const tutorial = [
     "Move toward the Dhaki · WASD",
     "E · Sample Dhak",
     "C · Crouch before approaching the gate",
-    "Hold right mouse + left click the lure",
-    "E · Take the gate or west window on a loud beat",
+    "Between beats · hold right mouse + left click Lure",
+    "E · Open the gate or break west glass on a loud beat",
     "Cross the courtyard to the mansion",
     "Reach the inner hall",
   ];
-  const code = g.sequence.map((n, i) => (i < g.step ? "✓" : n)).join(" → ");
+  const code = g.code;
   el("tip").innerHTML = map
     ? `Gold case · Green exit · Cyan samples<br>${code}<br>◇ No detection · No overload · Under 4 min`
     : g.tutorial < 7
@@ -399,11 +479,11 @@ function hud() {
               "Use joystick · approach Dhaki",
               "Tap E to sample",
               "Tap C to crouch",
-              "Tap Aim then the lure",
+              "Between beats · Aim then Lure",
             ][g.tutorial] || tutorial[g.tutorial]
           : tutorial[g.tutorial]) + btn("Skip", "Skip")
       : !g.loot
-        ? `Case · ${code} · ${g.step === 3 ? "E to retrieve" : "Project at ◆"}`
+        ? `Case · ${code} · ${g.step === 3 ? "E to retrieve" : "Aim at ◆ · release in order"}`
         : "Return to the green circle · E";
   el("notice").textContent = g.t < g.until ? g.note : "";
   el("use").textContent = g.prompt ? "E · " + g.prompt : "";
@@ -412,9 +492,29 @@ function hud() {
     const v = view.project(q, h);
     labels += `<span style="left:${v.x}px;top:${v.z}px;color:${color}">${s}</span>`;
   }
-  for (const [n, x, z] of g.sources) label(p(x, z), "◉ " + n);
+  for (const [n, x, z] of g.sources)
+    label(
+      p(x, z),
+      (g.known.has(n) ? g.sequence.indexOf(n) + 1 + " · " : "◉ ") + n,
+      g.missing.includes(n) ? "var(--cyan)" : "#b1c5de",
+    );
+  const listening = view.aim ? g.listeners(view.aim) : [];
+  if (view.aim) {
+    const ok = dist(a, view.aim) <= 15 && !g.world.hit(view.aim, 0.05);
+    el("notice").textContent = !e.selected
+      ? "Sample a sound first"
+      : !ok
+        ? "Aim at open ground within 15 m"
+        : dist(view.aim, g.vault) < 2.4
+          ? "Case · " + g.code
+          : listening.length +
+            " in earshot · " +
+            (g.mask > 0.7 ? "Beat masking" : "Release lure");
+  }
   for (const o of g.guards)
-    if (o.meter || !["Patrol", "Idle"].includes(o.state))
+    if (listening.includes(o))
+      label(o, "◉ " + o.type + " · in earshot", "#ffcd60", 2.5);
+    else if (o.meter || !["Patrol", "Idle"].includes(o.state))
       label(
         o,
         o.state + " " + Math.round(o.meter * 100) + "%",
@@ -423,7 +523,7 @@ function hud() {
       );
   if (!g.loot) label(g.vault, "◆ " + targets[level], "gold", 2.5);
   if (!g.docs) label(g.paper, "▤ File", "white");
-  if (g.tutorial === 3) label(p(-5, 6), "◎ Lure", "orange");
+  if (g.tutorial === 3) label(p(-5, 6), "◎ Lure", "orange", 0);
   if (level === 2 && !g.scanned) label(g.courier, "Courier", "orange");
   if (level === 3 && !g.scanned) label(p(-9, 1), "Relay", "orange");
   label(g.exit, "Extraction", "#78ff99");
@@ -431,6 +531,16 @@ function hud() {
     if (!b.open && ["Glass", "Door", "Vault", "Gate"].includes(b.kind))
       label(b, b.kind, "#ffdb8e", 2.3);
   if (dist(a, p(9, 14)) < 10) label(p(9, 14), "চায়ের দোকান", "white", 3.5);
+  const [target, q] = g.waypoint;
+  const v = view.project(q, 1);
+  const dx = v.x - innerWidth / 2,
+    dz = v.z - innerHeight / 2;
+  const scale = Math.min(
+    (0.38 * innerWidth) / Math.abs(dx),
+    (0.26 * innerHeight) / Math.abs(dz),
+  );
+  if (scale < 1 && !map)
+    labels += `<span class="compass" style="left:${innerWidth / 2 + dx * scale}px;top:${innerHeight / 2 + dz * scale}px"><i style="transform:rotate(${Math.atan2(dz, dx)}rad)">➤</i> ${target} · ${Math.round(dist(a, q))}m</span>`;
   el("labels").innerHTML = labels;
   const m = el("map") as HTMLCanvasElement;
   m.className = map ? "big" : "";
@@ -457,13 +567,19 @@ function hud() {
   if (level === 2 && !g.scanned) dot(g.courier, "orange", 0.8);
   if (level === 3 && !g.scanned) dot(p(-9, 1), "orange", 0.8);
   dot(g.exit, "lime", 1);
+  ctx.strokeStyle = "#ffe8ae";
+  ctx.lineWidth = 0.18;
+  ctx.beginPath();
+  ctx.arc(q.x, q.z, 1.45, 0, 7);
+  ctx.stroke();
   dot(a, "#04c5ff", 1);
   dot(a, "white");
 }
 let last = 0;
 function loop() {
   if (!page) {
-    const now = audio.ctx.currentTime,
+    const previousTime = last,
+      now = audio.ctx.currentTime,
       dt = Math.min(0.25, now - last);
     last = now;
     const x = +keys.has("d") - +keys.has("a") + stick.x,
@@ -475,9 +591,7 @@ function loop() {
         0.938 * z - 0.347 * x,
         keys.has("shift"),
       );
-    audio.rain.gain.value = prefs.mute
-      ? 0
-      : prefs.master * prefs.effects * 0.023;
+    if (now - previousTime > 0.25) audio.start(g.t);
     view.draw(g, dt);
     hud();
     if (g.finished) finish();

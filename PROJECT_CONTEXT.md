@@ -9,3 +9,7 @@ Eastern terrace uses world.height for stepping and visibility. Campaign scenario
 ## Release handoff
 
 Use Node 24 for native TypeScript stripping in the Node test runner. Vite builds with strict TypeScript. src/sound.ts owns costs, radii, combinations, preferences and Web Audio. src/guard.ts holds patrol, sensing, investigation, search and pursuit. src/world.ts holds world bounds and obstacles. src/game.ts runs deterministic state updates in substeps of up to 1/60 second. src/view.ts renders the scene. src/main.ts handles screens, input and frame scheduling. The menu clock pauses simulation. Local storage keys are pujoStats and pujoPrefs. For rules, controls and the exact verified scope, see README.md and DEVELOPMENT_STATUS.md.
+
+## Competition build
+
+src/story.ts holds the five briefings and mission outcomes. Sound discovery is stored in Game.known, independently from Echo.bag so projections consume inventory without erasing clues. Game.waypoint drives the compass and objective ring. Game.listeners and guard reactions use the same Guard.canHear attenuation. Lock inspection plays the three cues and reveals their order. The original eight-second percussion buffer loops on the audio clock, starting from mission time when resuming. The first 420 ms in each two-second cycle has strong masking. Audio previews never enter guard hearing. Game state advances separately from visual animation, with a frame delta cap and drum resync for large stalls. The mobile HUD uses pointer capture for movement and tap aiming.

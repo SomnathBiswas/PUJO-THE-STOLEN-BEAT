@@ -50,16 +50,18 @@ export class Guard {
     this.repath = 0;
     this.wait = 0;
   }
-  hear(w: World, a: Point, r: number, mask: number, name: string, t: number) {
-    if (
-      this.state === "Chase" ||
-      dist(a, this) >
+  canHear(w: World, a: Point, r: number, mask: number) {
+    return (
+      this.state !== "Chase" &&
+      dist(a, this) <=
         r *
           (1 - mask) *
           (this.type === "Listener" ? 1.55 : 1) *
           (w.clear(this, a) ? 1 : 0.34)
-    )
-      return 0;
+    );
+  }
+  hear(w: World, a: Point, r: number, mask: number, name: string, t: number) {
+    if (!this.canHear(w, a, r, mask)) return 0;
     const key = name + Math.round(a.x / 4) + "," + Math.round(a.z / 4);
     const m = this.memory.get(key),
       count = name && m && t - m[0] < 45 ? m[1] + 1 : 1;

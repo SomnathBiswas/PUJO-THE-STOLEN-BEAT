@@ -22,10 +22,10 @@ With the development server running, run `npm run browser` in a second terminal.
 
 ## First heist
 
-1. Move toward the drummer just above the starting point. Press E to sample Dhak. Sample Door to the left and Tram near the rails. The three cyan stations inside the mansion also supply these tones.
-2. Cross through the gate, break the western window, or climb the raised eastern terrace. Press E beside the barrier. Project sounds away from yourself to turn guards. Replenish any tones used for distractions.
+1. Choose Play. Preview the three sounds in the briefing, then start the mission. Move toward the drummer just above the starting point. Press E to sample Dhak. Sample Door to the left and Tram near the rails. The three cyan stations inside the mansion also supply these tones.
+2. Cross through the gate, break the western window, or climb the raised eastern terrace. Press E beside the barrier. Aim between beats. Guards in earshot are marked in orange. Project sounds away from yourself to turn them. Replenish any tones used for distractions.
 3. Cross on a loud beat. Stay out of orange cones. Break line of sight and change direction if spotted. The southern festival street is safe.
-4. Read the sequence on the map. Aim at the ground by the gold case and release each required sound in order. Approach and press E to take the contents. A wrong note resets the lock and triggers an alarm.
+4. Each sample reveals its position in the lock sequence. Read it on the map or press E near the locked case to hear the sequence. Aim at the ground by the gold case and release each required sound in order. Approach and press E to take the contents. A wrong note resets the lock and triggers an alarm.
 5. Reach the green extraction circle and press E. The white file, zero detections, zero overloads and a sub-four-minute completion are optional in the Rajbari.
 
 | Input | Action |
@@ -33,7 +33,7 @@ With the development server running, run `npm run browser` in a second terminal.
 | WASD, Shift, C | Move relative to camera, sprint, toggle crouch |
 | E | Sample nearby station, open, break, vault, collect or extract |
 | Space | Toggle self-noise absorption |
-| Q, wheel, R | Select sound, cycle, combine with compatible stored tone |
+| Q, wheel, R | Select and preview sound, cycle, combine with compatible stored tone |
 | Hold right mouse, click left | Aim at open ground within 15 m and release |
 | Tab, T, Esc | Hold map, skip guide, pause |
 | Touch | Drag left pad. Tap E, C, Sprint, Absorb, Mix or Aim then the ground. Tap inventory or map to expand. |

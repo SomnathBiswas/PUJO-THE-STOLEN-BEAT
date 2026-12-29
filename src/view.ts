@@ -88,7 +88,18 @@ export class View {
   beacon = new T.Group();
   aim?: Point;
   focus = new T.Vector3();
-  marker = new T.Group();
+  glows = new T.BufferGeometry();
+  glowMat = new T.PointsMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    color: 0xff8c2e,
+  });
+  handoff = new T.Group();
+  lockLights: T.Mesh[] = [];
+  lamps: T.PointLight[] = [];
+  adaptive = 1;
+  slow = 0;
   shards: T.Mesh[] = [];
   drummers: T.Group[] = [];
   runner = person(0xff8321);
@@ -104,6 +115,24 @@ export class View {
     this.scene = new T.Scene();
     this.rain.dispose();
     this.rain = new T.BufferGeometry();
+    this.glows.dispose();
+    this.glows = new T.BufferGeometry();
+    if (!this.glowMat.map) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      const context = canvas.getContext("2d")!,
+        gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0, "#fff");
+      gradient.addColorStop(0.22, "#ffffff55");
+      gradient.addColorStop(1, "#ffffff00");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 64, 64);
+      this.glowMat.map = new T.CanvasTexture(canvas);
+    }
+    this.adaptive = 1;
+    this.slow = 0;
+    this.lockLights = [];
+    this.lamps = [];
     this.shards = [];
     this.drummers = [];
     this.people = [];
@@ -136,12 +165,16 @@ export class View {
     const make = (
       ...args: Parameters<typeof part> extends [unknown, ...infer U] ? U : never
     ) => part(staticGroup, ...args);
-    const bulb = (x: number, y: number, z: number, c = gold, size = 0.14) =>
+    const halos: number[] = [];
+    const bulb = (x: number, y: number, z: number, c = gold, size = 0.14) => {
+      halos.push(x, y, z);
       make(x, y, z, size, size, size, c, orb, true);
+    };
     const lamp = (x: number, z: number) => {
       const l = new T.PointLight(0xff9b36, 32, 10, 1.7);
       l.position.set(x, 3, z);
       scene.add(l);
+      this.lamps.push(l);
     };
     for (let i = -16; i <= 16; i++)
       for (let j = -21; j <= 20; j++) {
@@ -430,11 +463,110 @@ export class View {
           bulb(b.x + j, 2.1, b.z + 1);
         }
     }
+    // Extend the skyline beyond the playable blocks.
+    make(0, -0.65, 0, 88, 0.6, 90, 0x111b31);
+    const skyline = rng(39 + g.level);
+    for (let i = -7; i <= 7; i++) {
+      for (const side of [-1, 1]) {
+        const x = i * 5,
+          z = side * 27;
+        if (g.level === 4 && side === -1) continue;
+        const h = side > 0 ? 1 + skyline() * 2 : 4 + skyline() * 6;
+        make(x, h / 2, z, 4.96, h, 6, i % 2 ? 0x222b48 : 0x352942);
+        make(x, h, z, 5, 0.23, 6.1, 0x62516a);
+        make(x, h + 0.25, z + 2.85, 5, 0.43, 0.27, 0x483851);
+        if (i % 2) make(x - 1, h + 0.8, z, 1.9, 1.6, 1.9, blue, cyl);
+        if (side < 0)
+          for (let y = 1.4; y < h - 0.4; y += 2.4)
+            for (const offset of [-1.3, 0, 1.3]) {
+              const light = skyline() > 0.62;
+              make(
+                x + offset,
+                y,
+                z + 3.03,
+                0.68,
+                1.32,
+                0.13,
+                light ? 0xd79852 : 0x102539,
+                box,
+                light,
+              );
+              make(x + offset, y, z + 3.12, 0.06, 1.38, 0.08, 0x493239);
+            }
+        for (let j = 0; j < 8; j++)
+          bulb(x - 2.2 + j * 0.62, h + 0.21, z - side * 2.91, 0xff9833, 0.09);
+      }
+    }
     const v = g.vault;
     make(v.x, 0.44, v.z, 1.6, 0.88, 1.6, blue);
     make(v.x, 0.92, v.z, 1.62, 0.08, 1.62, gold, box, true);
     this.beacon = new T.Group();
-    part(this.beacon, 0, 0, 0, 0.62, 0.62, 0.62, gold, gem, true);
+    if (g.level === 0) {
+      part(this.beacon, 0, 0, 0, 1.04, 0.16, 1.04, 0xde7b28, cyl).rotation.x =
+        Math.PI / 2;
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        part(
+          this.beacon,
+          0.45 * Math.sin(a),
+          0.45 * Math.cos(a),
+          0.11,
+          0.11,
+          0.36,
+          0.07,
+          gold,
+          gem,
+          true,
+        ).rotation.z = -a;
+      }
+      part(this.beacon, 0, 0, 0.13, 0.54, 0.54, 0.15, gold, orb, true);
+    } else {
+      part(this.beacon, 0, 0, 0, 0.72, 0.91, 0.16, 0x973938);
+      part(this.beacon, 0.05, 0, 0.01, 0.68, 0.84, 0.15, cream);
+      part(this.beacon, 0, 0, 0.1, 0.7, 0.15, 0.05, gold, box, true);
+    }
+    for (let i = -1; i <= 1; i++)
+      this.lockLights.push(
+        part(
+          scene,
+          v.x + i * 0.46,
+          0.5,
+          v.z + 0.82,
+          0.32,
+          0.19,
+          0.06,
+          red,
+          box,
+          true,
+        ),
+      );
+    this.glows.setAttribute("position", new T.Float32BufferAttribute(halos, 3));
+    scene.add(new T.Points(this.glows, this.glowMat));
+    if (g.level === 3) {
+      make(-9, 0.68, 1, 1.1, 1.36, 0.62, blue);
+      for (let i = -1; i <= 1; i++)
+        make(-9 + i * 0.27, 0.94, 1.34, 0.14, 0.38, 0.1, gold, box, true);
+    }
+    if (g.level === 4) {
+      this.handoff = new T.Group();
+      part(this.handoff, 0, 0.6, 0, 7, 1.2, 2.5, 0x753523);
+      part(this.handoff, 0, 1.8, 0, 4, 1.4, 2, cream);
+      for (let i = -2; i <= 2; i++)
+        part(
+          this.handoff,
+          i * 0.74,
+          1.85,
+          1.02,
+          0.5,
+          0.6,
+          0.1,
+          gold,
+          box,
+          true,
+        );
+      part(this.handoff, 0, 2.55, 0, 4.5, 0.25, 2.3, red);
+      scene.add(this.handoff);
+    }
     scene.add(this.beacon);
     this.taxi = new T.Group();
     this.car(this.taxi, 0, 0);
@@ -527,11 +659,23 @@ export class View {
     const { camera: c, renderer: r, scene } = this,
       t = g.t,
       a = g.player;
+    if (dt > 0.035) this.slow++;
+    else this.slow = Math.max(-180, this.slow - 1);
+    if (this.slow > 30) {
+      this.adaptive = Math.max(0.62, this.adaptive - 0.12);
+      this.slow = 0;
+    }
+    if (this.slow <= -180) {
+      this.adaptive = Math.min(1, this.adaptive + 0.08);
+      this.slow = 0;
+    }
     const quality = prefs.quality,
-      ratio = Math.min(
-        devicePixelRatio,
-        quality === "High" ? 2 : quality === "Low" ? 0.65 : 1.25,
-      );
+      ratio =
+        this.adaptive *
+        Math.min(
+          devicePixelRatio,
+          quality === "High" ? 2 : quality === "Low" ? 0.65 : 1.25,
+        );
     if (
       r.getPixelRatio() !== ratio ||
       r.domElement.width !== Math.floor(innerWidth * ratio) ||
@@ -541,9 +685,21 @@ export class View {
       r.setSize(innerWidth, innerHeight);
     }
     r.shadowMap.enabled = quality !== "Low";
-    this.sun.intensity = g.dark ? 0.36 : 2;
+    this.sun.intensity = g.dark ? 0.36 : 1.74;
     const h = (prefs.zoom / 2) * Math.max(1, (0.68 * innerHeight) / innerWidth),
       w = (h * innerWidth) / innerHeight;
+    this.glowMat.size = (innerHeight * 0.52) / h;
+    this.glowMat.opacity = g.dark ? 0.09 : 0.57 + 0.06 * Math.cos(t * 3);
+    for (const lamp of this.lamps)
+      lamp.intensity = g.dark ? 3 : 38 + 5 * Math.sin(3 * t + lamp.position.x);
+    for (const [i, bulb] of this.lockLights.entries())
+      bulb.material = cache.get(i < g.step ? -cyan : -red)!;
+    if (g.level === 4)
+      this.handoff.position.set(
+        g.vault.x + Math.max(0, Math.sin((((t % 16) - 10) * Math.PI) / 6)) * 18,
+        0.16 * Math.sin(t * 2),
+        -22.3,
+      );
     Object.assign(c, {
       left: -w,
       right: w,
@@ -563,6 +719,10 @@ export class View {
     this.hero.position.set(a.x, height(a) + (g.acting > 0 ? 0.14 : 0), a.z);
     this.hero.scale.y = (g.crouch ? 0.68 : 1) - Math.max(g.acting, 0) * 0.6;
     this.hero.rotation.y = g.angle;
+    this.hero.children[8].rotation.x =
+      0.12 +
+      Math.sin(9 * t) * 0.14 +
+      Math.hypot(g.velocity.x, g.velocity.z) * 0.17;
     animate(
       this.hero,
       t * 11,
@@ -583,7 +743,7 @@ export class View {
       }
     });
     if (g.level === 2) {
-      this.runner.position.set(g.courier.x, 0, 0);
+      this.runner.position.set(g.courier.x, 0, g.courier.z);
       this.runner.rotation.y = Math.cos(t * 0.38) > 0 ? 1.57 : -1.57;
       animate(this.runner, t * 9, 0.55);
     }
@@ -597,7 +757,7 @@ export class View {
       1.66 + 0.18 * Math.sin(3 * t),
       g.vault.z,
     );
-    this.beacon.rotation.set(0.4, t, 0);
+    this.beacon.rotation.set(-0.55, 0.38 + 0.65 * Math.sin(t), 0);
     this.people.forEach((o, i) => {
       const s = i % 2 ? 1 : -1;
       o.position.x += dt * s * 0.7;
@@ -657,10 +817,9 @@ export class View {
       );
     });
     this.rain.setDrawRange(0, quality === "Low" ? 240 : 500 + (g.seed % 400));
-    scene.children.find((o) => o instanceof T.Points)!.position.y = -(
-      (t * 8) %
-      12
-    );
+    scene.children.find(
+      (o) => o instanceof T.Points && o.geometry === this.rain,
+    )!.position.y = -((t * 8) % 12);
     let index = 0;
     const circle = (a: Point, r: number, color: number, opacity = 1) => {
       if (!this.rings[index]) {
@@ -684,7 +843,14 @@ export class View {
       mat.color.setHex(color);
       mat.opacity = opacity;
     };
-    circle(a, 0.66, cyan);
+    circle(a, 0.66, g.absorb ? 0xffda65 : cyan);
+    const halo = this.rings[0];
+    halo.renderOrder = 4;
+    (halo.material as T.MeshBasicMaterial).depthTest = false;
+    if (g.absorb) circle(a, 0.78 + 0.11 * Math.sin(t * 8), cyan, 0.6);
+    if (!g.loot) circle(g.vault, 2.4, g.step === 3 ? cyan : gold, 0.47);
+    if (g.tutorial === 3) circle(p(-5, 6), 0.7 + 0.21 * Math.sin(t * 5), gold);
+    if (g.level === 3 && !g.scanned) circle(p(-9, 1), 1.7, gold);
     circle(g.exit, 1.55, 0x54fd91);
     if (prefs.visual)
       for (const v of g.waves) circle(v, (t - v.t) * v.r, v.color, 1 - t + v.t);
@@ -695,7 +861,7 @@ export class View {
         0.45,
         dist(a, target) > 15 || g.world.hit(target, 0.05) ? red : cyan,
       );
-      circle(target, sounds[g.echo.selected][1], cyan, 0.55);
+      circle(target, sounds[g.echo.selected][1] * (1 - g.mask), cyan, 0.55);
       circle(a, 15, cream, 0.36);
     }
     for (; index < this.rings.length; index++)

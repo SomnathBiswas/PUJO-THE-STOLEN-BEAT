@@ -1,17 +1,18 @@
-# Development status
+# Competition build assessment
 
-The playable build includes the Rajbari and four selectable variations, four modes, three difficulties, original synthesized audio, a beat clock, ECHO inventory, guard AI, a touch HUD, local progress and a static production bundle.
+The build has five chapters linked by story briefings, a bronze sun disc theft, two flashbacks and a riverfront interception. The player discovers a randomized order by sampling the three tones or inspecting the lock. Guards respond to projected sound, footsteps and alarms. Aim shows which guards can hear a projection, accounting for distance, timing, walls and listener sensitivity. Circuit overload plays back the stored noises and emits an alarm. New audio includes synthesized drum membrane strikes, double knocks, tram chimes, rain, alarms and spatial effects. The HUD, aiming feedback and animated level landmarks also support muted play.
 
-## Verified in the cloud checkout
+## Automated checks
 
-- Node 24, clean npm ci, npm test (8 passed), TypeScript and Vite production build passed. Vite warns about the single roughly 592 kB JS bundle (154 kB gzip).
-- A normal-difficulty seed 1 automated simulation walked the festival street, sampled all three tones, used the west windows, projected the generated sequence, retrieved the artifact and extracted with active guards. Gate and raised terrace tests independently crossed the perimeter.
-- Tests checked 500 seeded placements across five scenarios, grid routes to both vault sites, sight obstruction, guard memory and hearing, storage conservation, mixing, masking, loss, retry, wrong tones and overload recovery. Placement checks do not establish a win for every seed.
-- Playwright with system Chromium ran against both development and production servers. Verified title to gameplay, settings after reload, movement, capture, inventory, mouse release, retry, return to menu, touch crouch and absorption. No console or page errors in passing runs. The complete extraction check used game logic, not browser input.
+- npm test passes 14 tests. The normal-mode Rajbari test uses seed 1. Museum, Lanes, Blackout and Procession use seeds 8, 2, 8 and 8. All five run from the street through key sampling, west ingress, chapter-specific requirements, vault release, pickup and extraction with guards active. These are direct simulations, not complete browser playthroughs. Separate checks cover gate and elevated crossings.
+- Tests also cover 500 seed/layout placements, A* routes, collisions, vision and hearing, lure memory, conservation, masking, lock playback, loss and retry. The drum test checks peak headroom and the relative energy of strong, secondary and quiet beats in all four bars.
+- TypeScript and production Vite build pass. Vite reports one large JS chunk, approximately 604 kB before compression or 158 kB gzip.
+- Browser tests target system Chromium with WebGL software rendering. The audio probe samples the final Web Audio signal. Signal presence and automated envelope tests cannot assess how the mix sounds on speakers.
+- Production browser run passed without page or console errors. Verified settings persistence, briefing sound previews, live audio output, desktop movement, sample selection, projection, retry, return to menu, and emulated touch movement, sampling, tap projection, crouch and absorption.
 
-## Known limits and next work
+## Remaining competition checks
 
-- Later missions vary obstacles and objective gates but share the street, mansion perimeter and extraction loop. They need full end-to-end playthroughs, additional environment differentiation and balance work. Sessions may be shorter than the five-to-ten-minute goal. Hard difficulty changes awareness rather than resources.
-- The title uses an illustrated backdrop and animated particles. The gameplay scene is real-time 3D. Cutaway buildings have no roof fading. Some tall geometry can obscure actors. Weather, traffic, shadows and lighting are stylized. Full procession, searchlights, festival landmarks and reflective effects remain limited.
-- Adaptive AI tracks repeated lures locally. It lacks long-term escape-route learning. Navigation is planar under the terrace. Crowds are decorative and timed crowd sounds mask noise. The sequence is explicitly shown instead of requiring a separate clue hunt. Overflow emits a single alarm rather than replaying each sound.
-- Mobile testing used emulation. Joystick and touch projection, other browsers, actual audio quality, physical-device frame rates, accessibility and sustained play still need manual QA. No public deployment or fresh cloud snapshot test has been performed.
+- Test playback on headphones and phone speakers, tune difficulty and timing with new players, and measure FPS and battery impact on physical devices. No physical-device or cross-browser performance claim is made.
+- The five maps share an exterior street, perimeter and case mechanic, with different interior geometry and chapter objectives. The player can finish quickly with route knowledge. The automated seeds do not cover every strategy or difficulty.
+- The title uses an illustrated backdrop with animated particles. Gameplay uses real-time 3D cutaways. Tall structures can obscure actors. Crowd movement is decorative, with timed masking. Guard memory is local and navigation under the terrace is planar. Classic Puja procession details are stylized.
+- No public deployment or competition submission was made as part of this build.

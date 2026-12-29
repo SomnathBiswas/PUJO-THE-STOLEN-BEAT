@@ -41,3 +41,18 @@ test("guard occlusion, hearing and memory", () => {
     assert.equal(g.hear(w, p(0, 10), 18, 0, "Dhak", i), i);
   assert.equal(g.state, "Search");
 });
+import { drumTrack } from "../src/sound.ts";
+test("all four masking windows coincide with percussion accents", () => {
+  const rate = 24000,
+    track = drumTrack(rate);
+  const energy = (t) =>
+    track
+      .slice(Math.floor(t * rate), Math.floor((t + 0.1) * rate))
+      .reduce((sum, x) => sum + x * x, 0);
+  assert(track.every((v) => Math.abs(v) <= 1));
+  for (let b = 0; b < 8; b += 2) {
+    assert(energy(b) > energy(b + 1) * 2);
+    assert(energy(b + 1) > energy(b + 0.6) * 2);
+    assert(masking(b + 0.1) > 0.9);
+  }
+});

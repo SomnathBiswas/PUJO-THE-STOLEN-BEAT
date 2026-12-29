@@ -60,7 +60,7 @@ export class Game {
   alerts = 0;
   overloads = 0;
   alarms = 0;
-  play = (name: string, a: Point, music = false, pitch = 1) => {};
+  play = (name: string, a: Point, music = false, pitch = 1, delay = 0) => {};
   shattered: (Point & { t: number })[] = [];
   waves: (Point & { r: number; t: number; color: number })[] = [];
   constructor(level = 0, seed = Date.now(), difficulty = 1, mode = 0) {
@@ -90,7 +90,7 @@ export class Game {
     };
     add("Patrol", -9, 7, -1, 7);
     add("Listener", 2, 7, 10, 7);
-    add("Patrol", -4, -2, 4, -2);
+    add("Patrol", -3, -2, 3, -2);
     add("Patrol", -3, -12, 3, -12);
     if (level || difficulty === 2) add("Investigator", -13, -19, 13, -19);
     if (level >= 2) add("Drone", -14, 6, 14, 6);
@@ -98,7 +98,7 @@ export class Game {
     if (level) this.tutorial = 7;
   }
   get courier() {
-    return p(11 * Math.sin(this.t * 0.38), 0);
+    return p(11 * Math.sin(this.t * 0.38), 1.55);
   }
   get dark() {
     return (this.level === 3 && !this.scanned) || this.t % 24 > 22;
@@ -122,12 +122,42 @@ export class Game {
             ? "Water"
             : "Stone";
   }
+  known = new Set<string>();
+  get code() {
+    return this.sequence
+      .map((n, i) => (i < this.step ? "✓" : this.known.has(n) ? n : "?"))
+      .join(" → ");
+  }
+  get missing() {
+    return this.sequence
+      .slice(this.step)
+      .filter((n) => !this.echo.bag.includes(n));
+  }
+  get waypoint(): [string, Point] {
+    if (this.loot) return ["Extract", this.exit];
+    if (this.tutorial <= 1) return ["Dhaki", p(-2, 13)];
+    if (this.tutorial === 3) return ["Lure", p(-5, 6)];
+    if (!this.entered) return ["Gate", p(0, 9)];
+    if (this.level === 1 && !this.docs) return ["File", this.paper];
+    if (this.level === 2 && !this.scanned) return ["Courier", this.courier];
+    if (this.level === 3 && !this.scanned) return ["Relay", p(-9, 1)];
+    const missing = this.missing;
+    const samples = this.sources
+      .filter(([n, , z]) => missing.includes(n) && z < 0)
+      .map(([n, x, z]) => [n, p(x, z)] as [string, Point]);
+    return (
+      samples.sort(
+        (a, b) => dist(this.player, a[1]) - dist(this.player, b[1]),
+      )[0] ?? ["Case", this.vault]
+    );
+  }
   get objective() {
     if (this.loot) return "Extract at the green beacon";
     if (!this.entered) return "Enter the restricted grounds";
     if (this.level === 1 && !this.docs) return "Find the witness file";
     if (this.level === 2 && !this.scanned) return "Intercept the courier";
     if (this.level === 3 && !this.scanned) return "Restore power at the relay";
+    if (this.missing.length) return "Sample " + this.missing.join(" · ");
     if (this.level === 4 && this.step < 3)
       return this.t % 16 > 10
         ? "Ferry in " + Math.ceil(16 - (this.t % 16)) + "s"
@@ -203,7 +233,13 @@ export class Game {
   }
   capture(n: string) {
     if (this.echo.disabled > 0) return false;
+    const overflow =
+      this.echo.load + sounds[n][0] > 100 ? [...this.echo.bag] : [];
     if (!this.echo.capture(n)) {
+      for (const [i, sample] of overflow.entries()) {
+        this.play(sample, this.player, false, 1, i * 0.065);
+        this.wave(this.player, sounds[sample][1], 0xff5353);
+      }
       this.overloads++;
       this.absorb = false;
       this.noise("Alarm", this.player);
@@ -212,8 +248,13 @@ export class Game {
     }
     this.captures++;
     this.play("Pulse", this.player);
+    if (this.sequence.includes(n)) this.known.add(n);
     this.wave(this.player, 2);
-    this.tell("Stored · " + n);
+    this.tell(
+      this.known.has(n)
+        ? "Key " + (1 + this.sequence.indexOf(n)) + "/3 · " + n
+        : "Stored · " + n,
+    );
     if (n === "Dhak") this.tutorial = Math.max(2, this.tutorial);
     return true;
   }
@@ -237,10 +278,17 @@ export class Game {
         new Guard("Elite", [p(0, 6), p(0, -6)], this.difficulty),
       );
       this.tell("Reinforcements inbound");
-    } else if (s === "Inspect lock")
-      this.tell("Project here · " + this.sequence.join(" → "));
-    else if (s.startsWith("Sample")) this.capture(s.slice(7));
-    else {
+    } else if (s === "Inspect lock") {
+      this.sequence.forEach((n, i) => {
+        this.known.add(n);
+        this.play(n, this.player, false, 1, i * 0.75);
+      });
+      this.cool = 2.2;
+      this.tell("Listen · " + this.sequence.join(" → "));
+    } else if (s.startsWith("Sample")) {
+      if (this.capture(s.slice(7)) && !this.echo.disabled)
+        this.play(s.slice(7), this.player, false, 1, 0.085);
+    } else {
       const b = this.nearBlock()!;
       b.open = true;
       this.action(s === "Glass" ? "Glass" : s === "Vault" ? "Run" : "Door");
@@ -249,6 +297,13 @@ export class Game {
         if (this.mask > 0.7) this.tutorial = 6;
       }
     }
+  }
+  listeners(a: Point) {
+    const n = this.echo.selected;
+    if (!n || dist(a, this.player) > 15 || this.world.hit(a, 0.05)) return [];
+    return this.guards.filter((o) =>
+      o.canHear(this.world, a, sounds[n][1], n === "Alarm" ? 0 : this.mask),
+    );
   }
   release(a: Point) {
     if (
@@ -263,18 +318,26 @@ export class Game {
       this.tell(this.objective);
       return;
     }
+    const heard = this.listeners(a).length;
     const n = this.echo.take();
     this.releases++;
     this.noise(n, a, true);
     if (n === "Thunder" || n === "Parade") this.boost = n === "Thunder" ? 5 : 2;
     if (this.tutorial < 4) this.tutorial = 4;
+    this.tell(
+      heard
+        ? heard + " heard " + n + " · watch their cones"
+        : "No guard heard it · lure between beats",
+    );
     if (dist(a, this.vault) < 2.4 && !this.loot && this.step < 3) {
       if (!this.ready) {
         this.tell(this.objective);
         return;
       }
       if (n === this.sequence[this.step]) {
+        this.known.add(n);
         this.step++;
+        this.play("Accepted", this.player, false, 1, 0.19);
         this.tell(
           this.step === 3
             ? "Case unlocked · E"
@@ -299,13 +362,14 @@ export class Game {
     const beat = Math.floor(this.t * 4);
     if (beat !== this.last) {
       this.last = beat;
-      if ([0, 3, 4, 6, 7].includes(beat % 8))
-        this.play(
-          "Dhak",
-          this.player,
-          true,
-          [1, 1, 1, 2, 1.4, 1, 2.4, 1.8][beat % 8],
-        );
+      if (beat % 8 === 0)
+        for (const [n, x, z] of this.sources)
+          if (n === "Dhak") this.wave(p(x, z), 3, 0xffcd66);
+      if (
+        beat % 4 === 0 &&
+        (this.echo.load >= 80 || this.guards.some((g) => g.meter > 0.4))
+      )
+        this.play("Danger", this.player);
       if (beat % 48 === 20) {
         this.play("Crowd", p(4, 14));
         this.boost = 1.6;
@@ -350,9 +414,9 @@ export class Game {
       );
     }
     if (a.z < 8) this.entered = true;
-    if (this.source === "Dhak" && !this.tutorial) this.tutorial = 1;
+    if (this.tutorial < 2) this.tutorial = this.source === "Dhak" ? 1 : 0;
     if (this.crouch && this.tutorial === 2) this.tutorial = 3;
-    if (this.entered && this.tutorial === 4) this.tutorial = 5;
+    if (this.entered && this.tutorial <= 4) this.tutorial = 5;
     if (a.z < -4) this.tutorial = 7;
     for (const g of this.guards) {
       const cover =

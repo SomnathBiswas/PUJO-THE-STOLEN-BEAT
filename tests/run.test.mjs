@@ -2,8 +2,8 @@ import { Game } from "../src/game.ts";
 import { dist, p } from "../src/world.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-function run(seed) {
-  const g = new Game(0, seed, 1);
+function run(seed, level = 0) {
+  const g = new Game(level, seed, 1);
   function walk(x, z) {
     for (let i = 0; i < 1100; i++) {
       let dx = x - g.player.x,
@@ -34,16 +34,33 @@ function run(seed) {
   g.interact();
   walk(-13, 5);
   walk(-15.5, 5);
+  if (level === 2 || level === 3) {
+    walk(-15.5, 1.55);
+    walk(level === 2 ? -11 : -9, 1.55);
+    for (let i = 0; i < 1050 && !g.scanned && !g.finished; i++) {
+      if (g.prompt) g.interact();
+      g.tick(1 / 60);
+    }
+    assert(g.scanned);
+    walk(-15.5, 1.55);
+  }
   walk(-15.5, -3);
   g.interact();
+  if (level === 1) {
+    walk(-15.5, -7);
+    g.interact();
+    assert(g.docs);
+  }
   walk(-15.5, -18);
   walk(g.vault.x, -18);
+  if (level === 4) for (let i = 0; i < 400 && !g.ready; i++) g.tick(1 / 60);
+  assert.equal(g.code, g.sequence.join(" → "));
   for (const n of g.sequence) {
     g.echo.index = g.echo.bag.indexOf(n);
     g.release(g.vault);
   }
   g.interact();
-  assert(g.loot);
+  assert(g.loot, g.finished);
   walk(-15.5, -18);
   walk(-15.5, 5);
   walk(-13, 5);
@@ -109,4 +126,26 @@ test("gate and elevated approaches cross the perimeter", () => {
     assert(g.player.z < 4);
     assert(!g.finished);
   }
+});
+for (const [level, seed, name] of [
+  [1, 8, "museum file"],
+  [2, 2, "courier interception"],
+  [3, 8, "blackout relay"],
+  [4, 8, "ferry window"],
+]) {
+  test("full normal extraction · " + name, () => run(seed, level));
+}
+test("inspection replays the permutation and reveals missing clues", () => {
+  const g = new Game(0, 88),
+    events = [];
+  g.play = (name, a, m, f, delay) => events.push([name, delay]);
+  assert.equal(g.code, "? → ? → ?");
+  g.player = { ...g.vault };
+  g.interact();
+  assert.deepEqual(
+    events,
+    g.sequence.map((n, i) => [n, i * 0.75]),
+  );
+  assert.equal(g.code, g.sequence.join(" → "));
+  assert.equal(g.echo.load, 0);
 });
