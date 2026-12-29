@@ -1,0 +1,488 @@
+import "./style.css";
+import { View } from "./view";
+import { Game, modes, targets } from "./game";
+import { AudioEngine, prefs, sounds, mixes } from "./sound";
+import { dist, p, titles, type Point } from "./world";
+const root = document.querySelector("main")!,
+  el = (id: string) => document.getElementById(id)!;
+const paths: Record<string, string> = {
+  Play: "M6 3L21 12 6 21Z",
+  "Mission Select": "M3 5L9 2 15 5 21 2V19L15 22 9 19 3 22ZM9 2V19M15 5V22",
+  "How to Play": "M4 4Q8 2 12 6Q16 2 20 4V20Q16 18 12 21Q8 18 4 20ZM12 6V21",
+  Settings:
+    "M10 2H14L15 5 18 6 21 6 23 10 20 12 22 16 20 19 16 18 14 22H10L8 18 4 19 2 16 4 12 1 10 3 6 6 6 9 5ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12",
+  Achievements:
+    "M6 3H18Q18 16 12 16Q6 16 6 3ZM6 5H2Q2 12 8 12M18 5H22Q22 12 16 12M12 16V21M7 21H17",
+  Credits: "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 11V17M12 7V8",
+  sound: "M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19",
+  mute: "M3 9H7L12 4V20L7 15H3ZM16 9L22 15M22 9L16 15",
+  pin: "M12 22Q-3 5 12 2Q27 5 12 22ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10",
+};
+const icon = (n: string) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]}"/></svg>`;
+const btn = (name: string, id = name, primary = false) =>
+  `<button data-id="${id}" class="${primary ? "primary" : ""}">${name}</button>`;
+let view: View,
+  g: Game,
+  audio: AudioEngine,
+  page = "",
+  mode = 0,
+  difficulty = 1,
+  level = 0,
+  active = false,
+  aim = false,
+  stick = p(0, 0),
+  map = false;
+const keys = new Set<string>(),
+  stats = JSON.parse(localStorage.pujoStats || "{}");
+function save() {
+  localStorage.pujoPrefs = JSON.stringify(prefs);
+}
+function home() {
+  active = false;
+  page = "Home";
+  el("scene").style.visibility = "hidden";
+  root.innerHTML = `<div class="cover">${Array.from({ length: 42 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:-${i * 1.37}s"></i>`).join("")}
+ <button class="corner" aria-label="Toggle sound" data-id="mute">${icon(prefs.mute ? "mute" : "sound")}</button>
+ <nav><div class="mark"><svg viewBox="0 0 100 44"><path d="M50 40Q32 22 50 2Q68 22 50 40ZM47 39Q27 32 25 10Q45 17 47 39ZM53 39Q73 32 75 10Q55 17 53 39ZM45 40Q21 41 8 24Q32 24 45 40ZM55 40Q79 41 92 24Q68 24 55 40Z"/></svg></div>
+ <h1>PUJO</h1><div class="subtitle">The Stolen Beat</div>
+ <div class="tag">Every beat is an opportunity.<br>Every silence is a threat.</div>
+ ${Object.keys(paths)
+   .slice(0, 6)
+   .map((n) => btn(icon(n) + n, n, n === "Play"))
+   .join("")}</nav>
+ <footer>${icon("pin")} North Kolkata &nbsp; · &nbsp; Ashtami Night <span>শুভ শারদীয়া</span></footer></div>`;
+}
+function panel(title: string, html: string, back = true) {
+  page = title;
+  keys.clear();
+  stick = p(0, 0);
+  if (audio) audio.rain.gain.value = 0;
+  document.querySelector(".veil")?.remove();
+  root.insertAdjacentHTML(
+    "beforeend",
+    `<div class="veil"><article><h2>${title}</h2>${html}${back ? btn("Back") : ""}</article></div>`,
+  );
+}
+function select(name: string, options: string[], v: number) {
+  return `<label>${name}<select id="${name}">${options.map((n, i) => `<option value="${i}" ${i === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+}
+function start(seed = Date.now()) {
+  level = Number(level);
+  if (mode === 3) seed = Math.floor(Date.now() / 86400000);
+  g = new Game(level, seed, difficulty, mode);
+  view ??= new View();
+  view.init(g);
+  g.play = (n, a, m, f) =>
+    audio.play(n, a.x - g.player.x, dist(g.player, a), m, f);
+  active = true;
+  el("scene").style.visibility = "visible";
+  root.innerHTML = `<div id="hud"><div id="labels"></div><div id="task" class="panel"></div><div id="status" class="panel"></div><div id="beat" class="panel"></div><div id="unit" class="panel"></div><div id="bag" data-id="Inventory" class="panel"></div><div id="tip" class="panel"></div><div id="use" data-id="E"></div><div class="panel" id="notice"></div><canvas width="340" height="440" id="map" data-id="Map"></canvas>
+ <section id="touch"><span id="stick">✥</span><div>${["C", "Sprint", "Absorb", "E", "Aim", "Mix"].map((n) => btn(n)).join("")}</div></section></div>`;
+  resume();
+  view.draw(g, 0.1);
+  hud();
+}
+function resume() {
+  page = "";
+  keys.clear();
+  map = false;
+  aim = false;
+  view.aim = undefined;
+  stick = p(0, 0);
+  document.querySelector(".veil")?.remove();
+  last = audio.ctx.currentTime;
+}
+function finish() {
+  const win = g.finished === "Extracted",
+    s = g.score,
+    id = [level, mode, difficulty].join("-");
+  if (win) {
+    stats[id] = Math.max(stats[id] || 0, s);
+    stats["won" + level] = true;
+    if (!g.alerts) stats.ghost = true;
+    if (!g.overloads) stats.clean = true;
+    if (g.t < 240) stats.quick = true;
+    if (g.docs) stats.file = true;
+    localStorage.pujoStats = JSON.stringify(stats);
+  }
+  const rank =
+    s >= 3200 && !g.alerts
+      ? "S+ · Perfect Ghost"
+      : s >= 2900
+        ? "S · Master Infiltrator"
+        : s >= 2600
+          ? "A · Professional"
+          : s >= 2100
+            ? "B · Specialist"
+            : "C · Rookie";
+  panel(
+    g.finished,
+    `<strong>${titles[level]} · ${time(g.t)}</strong><h3>${win ? rank + " · " + s + " pts" : "Try another approach"}</h3>
+ <p>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction</p>
+ ${btn("Retry", "Retry", true) + btn(mode === 3 ? "Replay daily" : "New randomized mission", "New") + (win && level < 4 ? btn("Next mission", "Next") : "") + btn("Main menu")}</article>`,
+    false,
+  );
+}
+function act(id: string) {
+  if (id === "mute") {
+    prefs.mute = !prefs.mute;
+    save();
+    home();
+  }
+  if (id === "Play") start();
+  if (id === "Mission Select")
+    panel(
+      id,
+      select("Mission", titles, level) +
+        select("Mode", modes, mode) +
+        select("Difficulty", ["Easy", "Normal", "Hard"], difficulty) +
+        `<p>Ashtami · Recover the stolen artifact.<br>Shashthi · Trace the original theft in a flashback.<br>Saptami · Scan the courier in the lanes.<br>Navami · Restore power inside the depot.<br>Dashami · Time the riverfront handoff.</p>` +
+        btn("Begin", "Begin", true),
+    );
+  if (id === "Begin") {
+    level = +(el("Mission") as HTMLSelectElement).value;
+    mode = +(el("Mode") as HTMLSelectElement).value;
+    difficulty = +(el("Difficulty") as HTMLSelectElement).value;
+    start();
+  }
+  if (id === "Settings")
+    panel(
+      id,
+      ["master", "music", "effects", "zoom"]
+        .map(
+          (n) =>
+            `<label>${n.toUpperCase()}<input id="${n}" type="range" min="${n === "zoom" ? 18 : 0}" max="${n === "zoom" ? 34 : 1}" step=".05" value="${prefs[n]}"></label>`,
+        )
+        .join("") +
+        ["mute", "visual"]
+          .map(
+            (n) =>
+              `<label>${n === "visual" ? "Visual sound waves" : "Mute"}<input type="checkbox" id="${n}" ${prefs[n] ? "checked" : ""}></label>`,
+          )
+          .join("") +
+        select(
+          "Graphics",
+          ["Low", "Medium", "High"],
+          ["Low", "Medium", "High"].indexOf(prefs.quality),
+        ),
+    );
+  if (id === "Credits")
+    panel(
+      id,
+      "<p>PUJO · The Stolen Beat<br>Astra 6.3 Game Builders Challenge 2026</p><p>Original procedural city and synthesized percussion. Title illustration generated with OpenAI. Built with Three.js. Cinzel, Barlow Condensed and Noto Sans Bengali under the SIL Open Font License.</p>",
+    );
+  if (id === "Achievements")
+    panel(
+      id,
+      [
+        ["ghost", "Unseen · no detection"],
+        ["clean", "Steady hands · no overload"],
+        ["quick", "Under four minutes"],
+        ["file", "Evidence recovered"],
+        ...titles.map((t, i) => ["won" + i, t]),
+      ]
+        .map(([k, n]) => `<p>${stats[k] ? "◆" : "◇"} &nbsp; ${n}</p>`)
+        .join(""),
+    );
+  if (id === "How to Play")
+    panel(
+      id,
+      `<p>A syndicate has hidden a stolen museum artifact in the Rajbari. Use ECHO-01 to get it back before Dashami.</p><p><b>WASD</b> Move · Shift sprint · C crouch · E interact<br><b>Space</b> Store your own noise · Q inventory · R mix<br><b>Tab</b> Map · Esc pause · T skip guide</p>
+ <p>Sample cyan stations with E. Wheel to select, hold right mouse and click left to project within 15 m. On touch, press Aim then tap the ground. Lure guards during silence and cross on the loud beat. Avoid the cones.</p>
+ <p>Enter by the gate, west glass or east vault. Find the three tones on the map. Project them onto the gold case in order. Press E there and again at the green exit.</p>`,
+    );
+  if (id === "Pause")
+    panel(
+      "Paused",
+      btn("Resume", "Resume", true) +
+        btn("Settings") +
+        btn("How to Play") +
+        btn("Retry") +
+        btn("Main menu"),
+      false,
+    );
+  if (id === "Main menu") {
+    level = mode = 0;
+    home();
+  }
+  if (id === "Retry") start(g.seed);
+  if (id === "New") start();
+  if (id === "Next") {
+    level++;
+    start();
+  }
+  if (id === "Resume" || id === "Back") {
+    if (!active) home();
+    else if (["Settings", "How to Play"].includes(page)) act("Pause");
+    else resume();
+  }
+  if (id === "Inventory")
+    panel(
+      "ECHO-01",
+      `<strong>${g.echo.load} / 100 · Select a sound</strong><p>${g.echo.bag.map((n, i) => btn((g.echo.index === i ? "◆ " : "") + n + " · " + sounds[n][0] + " units · " + sounds[n][1] + " m", "pick" + i)).join("") || "Empty · use E near cyan stations"}</p>` +
+        mixes.map(([a, b, c]) => `${a} + ${b} → ${c}`).join("<br>") +
+        btn("Mix selected", "Mix"),
+    );
+  if (id.startsWith("pick")) {
+    g.echo.index = +id.slice(4);
+    resume();
+  }
+  if (id === "Mix") {
+    const ok = g.echo.mix();
+    resume();
+    g.tell(ok ? "Mixed · " + g.echo.selected : "Select a compatible pair");
+  }
+  if (id === "E") g.interact();
+  if (id === "C") g.crouch = !g.crouch;
+  if (id === "Absorb") g.absorb = !g.absorb;
+  if (id === "Sprint") {
+    if (keys.has("shift")) keys.delete("shift");
+    else keys.add("shift");
+  }
+  if (id === "Map") map = !map;
+  if (id === "Aim") {
+    aim = !aim;
+    view.aim = aim ? { ...g.player } : undefined;
+  }
+  if (id === "Skip") g.tutorial = 7;
+}
+root.oninput = (e) => {
+  const o = e.target as HTMLInputElement;
+  if (o.id === "Graphics") prefs.quality = ["Low", "Medium", "High"][+o.value];
+  else if (o.type === "checkbox" || o.type === "range")
+    prefs[o.id] = o.type === "checkbox" ? o.checked : +o.value;
+  save();
+};
+root.onclick = (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-id]")
+    ?.dataset.id;
+  if (!id) return;
+  if (page === "Paused" && id === "Pause") return;
+  audio ??= new AudioEngine();
+  audio.ctx.resume();
+  act(id);
+};
+onkeydown = (e) => {
+  const k = e.key.toLowerCase();
+  if (e.repeat) return;
+  if (k === "escape" && page !== "Home") {
+    act(page ? "Back" : "Pause");
+    return;
+  }
+  if (page) {
+    if (page === "ECHO-01" && k === "q") resume();
+    return;
+  }
+  if (k === "tab" || k === " ") e.preventDefault();
+  keys.add(k);
+  const id: Record<string, string> = {
+    q: "Inventory",
+    e: "E",
+    c: "C",
+    " ": "Absorb",
+    tab: "Map",
+    t: "Skip",
+    r: "Mix",
+  };
+  if (id[k]) act(id[k]);
+};
+onkeyup = (e) => {
+  keys.delete(e.key.toLowerCase());
+  if (e.key === "Tab") map = false;
+};
+onblur = () => {
+  if (!page) act("Pause");
+};
+oncontextmenu = (e) => e.preventDefault();
+onwheel = (e) => {
+  if (!page && g.echo.bag.length)
+    g.echo.index =
+      (g.echo.index + Math.sign(e.deltaY) + g.echo.bag.length) %
+      g.echo.bag.length;
+};
+function joystick(e: PointerEvent) {
+  const r = el("stick").getBoundingClientRect();
+  stick = p((e.clientX - r.left - 48) / 42, (e.clientY - r.top - 48) / 42);
+}
+onpointerdown = (e) => {
+  if (page) return;
+  const target = e.target as HTMLElement;
+  const action = target.closest<HTMLElement>("button")?.dataset.id;
+  if (action === "Pause" || action === "Skip") {
+    e.preventDefault();
+    act(action);
+    return;
+  }
+  if (target.id === "stick") {
+    target.setPointerCapture(e.pointerId);
+    joystick(e);
+    return;
+  }
+  if (target.closest("[data-id]")) return;
+  if (e.button === 2) {
+    aim = true;
+    view.aim = view.ground(e.clientX, e.clientY);
+  }
+  if (e.pointerType !== "mouse" && e.button === 0 && aim) {
+    g.release(view.ground(e.clientX, e.clientY));
+    aim = false;
+    view.aim = undefined;
+  }
+};
+onmousedown = (e) => {
+  if (
+    !page &&
+    e.button === 0 &&
+    aim &&
+    !(e.target as HTMLElement).closest("[data-id]")
+  ) {
+    g.release(view.ground(e.clientX, e.clientY));
+    aim = false;
+    view.aim = undefined;
+  }
+};
+onmouseup = (e) => {
+  if (!page && e.button === 2) {
+    aim = false;
+    view.aim = undefined;
+  }
+};
+onpointermove = (e) => {
+  if (!page) {
+    if (el("stick").hasPointerCapture(e.pointerId)) joystick(e);
+    else if (aim) view.aim = view.ground(e.clientX, e.clientY);
+  }
+};
+onpointerup = onpointercancel = (e) => {
+  if (page) return;
+  if (el("stick").hasPointerCapture(e.pointerId)) stick = p(0, 0);
+  if (e.button === 2) {
+    aim = false;
+    view.aim = undefined;
+  }
+};
+const time = (s: number) =>
+  [Math.floor(s / 60), Math.floor(s % 60)]
+    .map((n) => ("0" + n).slice(-2))
+    .join(":");
+function hud() {
+  const a = g.player,
+    e = g.echo;
+  el("task").innerHTML =
+    `<b>${titles[level].toUpperCase()}</b> · ${modes[mode]}<br>${g.objective}<br><small>${g.docs ? "✓" : "◇"} Evidence &nbsp; ${g.alerts ? "×" : "◇"} Ghost &nbsp; ${g.overloads ? "×" : "◇"} Clean</small>`;
+  el("status").innerHTML =
+    `${time(mode === 2 ? 240 - g.t : g.t)} · ${g.guards.some((o) => o.state === "Chase") ? "🔴 CHASE" : g.guards.some((o) => o.meter) ? "WATCHED" : "HIDDEN"} ${btn("II", "Pause")}`;
+  el("beat").innerHTML =
+    `<strong>${g.mask > 0.7 ? "LOUD · MOVE" : "BEAT IN " + (2 - (g.t % 2)).toFixed(1) + "s"}</strong> · ${Math.round(g.mask * 100)}% MASK<progress value="${g.t % 2}" max="2"></progress>`;
+  el("unit").classList.toggle("high", e.load >= 80);
+  el("unit").innerHTML =
+    `<span style="color:${e.load >= 80 ? "salmon" : e.load >= 60 ? "gold" : "cyan"}">ECHO-01 · ${e.disabled > 0 ? "OFF " + Math.ceil(e.disabled) + "s" : e.load + " / 100"}</span><progress value="${e.load}" max="100"></progress>${g.absorb ? "ABSORB ON" : "Space · Absorb"}<br>${g.crouch ? "Crouched" : "Stamina"} · ${g.surface}<progress value="${g.stamina}" max="100"></progress>`;
+  el("tip").style.bottom = g.tutorial < 7 ? "15%" : "";
+  el("bag").innerHTML =
+    `Q &nbsp; <strong>${e.selected ? e.selected + " · " + sounds[e.selected][1] + " m" : "Empty"}</strong> &nbsp; × ${e.bag.length}<br><small>${aim ? "Tap / click destination" : "Wheel · Select &nbsp; RMB · Aim"}</small>`;
+  const tutorial = [
+    "Move toward the Dhaki · WASD",
+    "E · Sample Dhak",
+    "C · Crouch before approaching the gate",
+    "Hold right mouse + left click the lure",
+    "E · Take the gate or west window on a loud beat",
+    "Cross the courtyard to the mansion",
+    "Reach the inner hall",
+  ];
+  const code = g.sequence.map((n, i) => (i < g.step ? "✓" : n)).join(" → ");
+  el("tip").innerHTML = map
+    ? `Gold case · Green exit · Cyan samples<br>${code}<br>◇ No detection · No overload · Under 4 min`
+    : g.tutorial < 7
+      ? (matchMedia("(pointer: coarse)").matches
+          ? [
+              "Use joystick · approach Dhaki",
+              "Tap E to sample",
+              "Tap C to crouch",
+              "Tap Aim then the lure",
+            ][g.tutorial] || tutorial[g.tutorial]
+          : tutorial[g.tutorial]) + btn("Skip", "Skip")
+      : !g.loot
+        ? `Case · ${code} · ${g.step === 3 ? "E to retrieve" : "Project at ◆"}`
+        : "Return to the green circle · E";
+  el("notice").textContent = g.t < g.until ? g.note : "";
+  el("use").textContent = g.prompt ? "E · " + g.prompt : "";
+  let labels = "";
+  function label(q: Point, s: string, color = "var(--cyan)", h = 1) {
+    const v = view.project(q, h);
+    labels += `<span style="left:${v.x}px;top:${v.z}px;color:${color}">${s}</span>`;
+  }
+  for (const [n, x, z] of g.sources) label(p(x, z), "◉ " + n);
+  for (const o of g.guards)
+    if (o.meter || !["Patrol", "Idle"].includes(o.state))
+      label(
+        o,
+        o.state + " " + Math.round(o.meter * 100) + "%",
+        o.meter ? "#ff7068" : "orange",
+        2.4,
+      );
+  if (!g.loot) label(g.vault, "◆ " + targets[level], "gold", 2.5);
+  if (!g.docs) label(g.paper, "▤ File", "white");
+  if (g.tutorial === 3) label(p(-5, 6), "◎ Lure", "orange");
+  if (level === 2 && !g.scanned) label(g.courier, "Courier", "orange");
+  if (level === 3 && !g.scanned) label(p(-9, 1), "Relay", "orange");
+  label(g.exit, "Extraction", "#78ff99");
+  for (const b of g.world.blocks)
+    if (!b.open && ["Glass", "Door", "Vault", "Gate"].includes(b.kind))
+      label(b, b.kind, "#ffdb8e", 2.3);
+  if (dist(a, p(9, 14)) < 10) label(p(9, 14), "চায়ের দোকান", "white", 3.5);
+  el("labels").innerHTML = labels;
+  const m = el("map") as HTMLCanvasElement;
+  m.className = map ? "big" : "";
+  const ctx = m.getContext("2d")!;
+  ctx.setTransform(10, 0, 0, 10, 170, 220);
+  ctx.clearRect(-17, -22, 34, 44);
+  for (const b of g.world.blocks)
+    if (!b.open) {
+      ctx.fillStyle = ["Door", "Glass", "Vault", "Gate"].includes(b.kind)
+        ? "#bd8b43"
+        : "#596479";
+      ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+    }
+  function dot(q: Point, color: string, r = 0.51) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(q.x, q.z, r, 0, 7);
+    ctx.fill();
+  }
+  for (const o of g.guards) dot(o, "tomato");
+  if (!g.loot) dot(g.vault, "gold", 1);
+  if (!g.docs) dot(g.paper, "white");
+  for (const [, x, z] of g.sources) dot(p(x, z), "cyan", 0.35);
+  if (level === 2 && !g.scanned) dot(g.courier, "orange", 0.8);
+  if (level === 3 && !g.scanned) dot(p(-9, 1), "orange", 0.8);
+  dot(g.exit, "lime", 1);
+  dot(a, "#04c5ff", 1);
+  dot(a, "white");
+}
+let last = 0;
+function loop() {
+  if (!page) {
+    const now = audio.ctx.currentTime,
+      dt = Math.min(0.25, now - last);
+    last = now;
+    const x = +keys.has("d") - +keys.has("a") + stick.x,
+      z = +keys.has("s") - +keys.has("w") + stick.z;
+    for (let d = dt; d > 0; d -= 1 / 60)
+      g.tick(
+        Math.min(d, 1 / 60),
+        0.938 * x + 0.347 * z,
+        0.938 * z - 0.347 * x,
+        keys.has("shift"),
+      );
+    audio.rain.gain.value = prefs.mute
+      ? 0
+      : prefs.master * prefs.effects * 0.023;
+    view.draw(g, dt);
+    hud();
+    if (g.finished) finish();
+  }
+  requestAnimationFrame(loop);
+}
+home();
+loop();

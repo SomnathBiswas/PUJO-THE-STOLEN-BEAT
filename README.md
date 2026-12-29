@@ -1,0 +1,53 @@
+# PUJO · The Stolen Beat
+
+**Steal the sound of Kolkata’s festival, throw it past the guards, and recover a stolen artifact before the Dashami procession.**
+
+An original single-player, isometric stealth game for the Astra 6.3 Game Builders Challenge. The fictional syndicate is the adversary. Festival visitors and performers are civilians.
+
+## Run
+
+Use Node 24 and npm. From the project root run these commands as needed.
+
+```sh
+npm install
+npm run dev
+npm test
+npm run build
+npm run preview
+```
+
+For a clean install use `npm ci` instead of `npm install`. Open the address printed by Vite in a WebGL 2 browser. Play needs no installation, microphone, account, or server beyond static hosting. Sound begins with the first input. Settings, best scores and achievements use this browser’s local storage.
+
+With the development server running, run `npm run browser` in a second terminal. Set CHROME to the Chromium executable if it isn't /usr/bin/chromium. To test the production build instead, run `npm run preview -- --host 127.0.0.1` then `URL=http://127.0.0.1:4173 npm run browser`.
+
+## First heist
+
+1. Move toward the drummer just above the starting point. Press E to sample Dhak. Sample Door to the left and Tram near the rails. The three cyan stations inside the mansion also supply these tones.
+2. Cross through the gate, break the western window, or climb the raised eastern terrace. Press E beside the barrier. Project sounds away from yourself to turn guards. Replenish any tones used for distractions.
+3. Cross on a loud beat. Stay out of orange cones. Break line of sight and change direction if spotted. The southern festival street is safe.
+4. Read the sequence on the map. Aim at the ground by the gold case and release each required sound in order. Approach and press E to take the contents. A wrong note resets the lock and triggers an alarm.
+5. Reach the green extraction circle and press E. The white file, zero detections, zero overloads and a sub-four-minute completion are optional in the Rajbari.
+
+| Input | Action |
+| --- | --- |
+| WASD, Shift, C | Move relative to camera, sprint, toggle crouch |
+| E | Sample nearby station, open, break, vault, collect or extract |
+| Space | Toggle self-noise absorption |
+| Q, wheel, R | Select sound, cycle, combine with compatible stored tone |
+| Hold right mouse, click left | Aim at open ground within 15 m and release |
+| Tab, T, Esc | Hold map, skip guide, pause |
+| Touch | Drag left pad. Tap E, C, Sprint, Absorb, Mix or Aim then the ground. Tap inventory or map to expand. |
+
+Adjust zoom, graphics, visual waves and audio in Settings. At 100 units, release a sound before absorbing more. Overflow empties ECHO, triggers an alarm and disables capture for five seconds. Entry delays investigation, Escape draws an immediate response, Parade and Thunder extend masking. Repeated lures at the same location lose effectiveness.
+
+## Missions and scoring
+
+Mission Select offers Story, Ghost (detection ends the run), Time Trial (240 seconds) and Daily (UTC day seed), with Easy, Normal and Hard. The two flashbacks trace the original theft. Collect the museum file, scan the moving courier in the lanes, restore the warehouse relay and time projections to the ferry window at the riverfront. All scenarios use acoustic locks and extraction.
+
+Recovery and extraction award 1,000 points each. An unseen run awards 500, no overload awards 300, evidence awards 200 and each unique distracted guard awards 50. Time awards up to 500 minus two points per second. Detections cost 200 each, overloads 150 each and wrong sequences 100 each.
+
+## Deployment
+
+Build and serve the contents of dist over HTTPS. Vite uses relative paths for subdirectory hosting. netlify.toml supplies the build command and output directory. On another static host select Node 24, npm ci, npm run build and dist. No deployment was performed.
+
+See DEVELOPMENT_STATUS.md for test scope and known limits, PROJECT_CONTEXT.md for architecture and ASSET_LICENSES.md for licensing.
