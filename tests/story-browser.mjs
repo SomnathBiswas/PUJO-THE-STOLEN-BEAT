@@ -38,6 +38,7 @@ try {
   await page.check("#mute");
   await click("Back");
   await click("Play");
+  await page.click('[data-story="skip"]');
   await click("Launch");
   await page.waitForFunction(() => window.mission);
   assert.match(await page.innerText("#task"), /Sun Disc.*gate/is);

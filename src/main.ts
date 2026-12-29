@@ -1,6 +1,10 @@
 import { lockMarkup, setupLock } from "./lock";
 import { chapters } from "./story";
 import "./style.css";
+import { prologue } from "./prologue";
+import { landscape, setupOrientation } from "./orientation";
+let readStory: (action: string) => void;
+
 import { View } from "./view";
 import { Game, modes, targets } from "./game";
 import { AudioEngine, prefs, sounds, mixes } from "./sound";
@@ -73,6 +77,14 @@ function artwork(i: number) {
   return `<div class="still" style="--frame:${i * 25}%"><span>CHAPTER 0${i + 1} &nbsp; / &nbsp; 05</span></div>`;
 }
 let lockInput: ReturnType<typeof setupLock>;
+function opening() {
+  if (mode !== 0 || level !== 0) {
+    brief();
+    return;
+  }
+  page = "Prologue";
+  readStory = prologue(root, brief);
+}
 function brief() {
   if (mode === 0) {
     const [night, story] = chapters[level];
@@ -181,7 +193,8 @@ function act(id: string) {
     home();
   }
   if (id === "Play") {
-    brief();
+    void landscape();
+    opening();
   }
   if (id === "Launch") start();
   if (id === "Listen") {
@@ -217,7 +230,8 @@ function act(id: string) {
   if (id === "Begin") {
     mode = +(el("Mode") as HTMLSelectElement).value;
     difficulty = +(el("Difficulty") as HTMLSelectElement).value;
-    brief();
+    void landscape();
+    opening();
   }
   if (id === "Settings")
     panel(
@@ -243,7 +257,7 @@ function act(id: string) {
   if (id === "Credits")
     panel(
       id,
-      "<p>PUJO · The Stolen Beat<br>Astra 6.3 Game Builders Challenge 2026</p><p>Original procedural city and synthesized percussion. Chapter and title illustrations generated with OpenAI. Built with Three.js. Cinzel, Barlow Condensed and Noto Sans Bengali under the SIL Open Font License.</p>",
+      "<p>PUJO · The Stolen Beat<br>Astra 6.3 Game Builders Challenge 2026</p><p>Original procedural city and synthesized percussion. Comic, chapter and title illustrations generated with OpenAI. Built with Three.js. Kalam, Cinzel, Barlow Condensed and Noto Sans Bengali under the SIL Open Font License.</p>",
     );
   if (id === "Achievements")
     panel(
@@ -401,7 +415,23 @@ root.onclick = (e) => {
 };
 onkeydown = (e) => {
   const k = e.key.toLowerCase();
-  if (e.repeat) return;
+  if (e.repeat || root.inert) return;
+  if (page === "Prologue") {
+    const controls: Record<string, string> = {
+      escape: "skip",
+      arrowleft: "prev",
+      arrowright: "next",
+      " ": "pause",
+      enter: "next",
+    };
+    if (e.target instanceof HTMLButtonElement && (k === "enter" || k === " "))
+      return;
+    if (controls[k]) {
+      e.preventDefault();
+      readStory(controls[k]);
+    }
+    return;
+  }
   if (page === "Case lock") {
     if (k === "escape") act("Leave");
     if (["1", "2", "3"].includes(k)) act("pad" + (+k - 1));
@@ -749,4 +779,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 home();
+setupOrientation(root, () => {
+  if (!page) act("Pause");
+});
 loop();

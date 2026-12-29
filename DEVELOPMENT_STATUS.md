@@ -4,6 +4,8 @@ The build has five chapters linked by story briefings, a bronze sun disc theft, 
 
 ## Guided Story
 
+Story opens with four illustrated panels in English. Touch devices use landscape with a rotation prompt where native locking is unavailable. Browser emulation covers phone and tablet sizes. Physical iOS and Android checks remain outstanding.
+
 The main Play route has a separate visual lock with replay and no penalty for mistakes. Gold dots lead to the case and green dots lead to the exit. The door, case lid and disc pickup animate. Background drums are opt-in. Effects are synthesized.
 
 ## Automated checks

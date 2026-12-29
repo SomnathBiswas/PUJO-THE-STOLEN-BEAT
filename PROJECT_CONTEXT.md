@@ -21,3 +21,5 @@ The gold scoring window spans the first 320 ms of each two-second drum cycle. Ga
 ## Guided Story update
 
 Game.guided applies to Story only. Game.guide returns a marker, its location and the immediate action. Game.trail caches grid routes. Story mode skips the sample inventory and opens src/lock.ts at the case. The simulation pauses while the visual puzzle runs. Game.puzzleKey validates each press. The optional background drum loop is disabled by default for all modes. Advanced modes keep the projection and timing systems. Run node tests/story-browser.mjs with the Vite dev server for the muted Story UI integration. It positions the player at the case and exit. tests/story.test.mjs separately walks the route from spawn.
+
+The Chapter 1 Story opening runs in src/prologue.ts. The comic pauses its timer in hidden tabs and portrait touch viewports. src/orientation.ts manages landscape requests and the rotate prompt. Run node tests/intro.mjs against the production preview on port 4173.

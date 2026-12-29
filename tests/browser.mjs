@@ -9,7 +9,7 @@ try {
   for (const mobile of [false, true]) {
     const page = await browser.newPage({
       viewport: mobile
-        ? { width: 412, height: 830 }
+        ? { width: 830, height: 412 }
         : { width: 960, height: 620 },
       hasTouch: mobile,
       isMobile: mobile,
@@ -87,7 +87,7 @@ try {
         document.querySelector("#bag").textContent.includes("Dhak"),
       );
       await click("Aim");
-      await page.touchscreen.tap(192, 415);
+      await page.touchscreen.tap(410, 214);
       await page.waitForFunction(() =>
         document.querySelector("#bag").textContent.includes("Empty"),
       );
@@ -100,6 +100,12 @@ try {
         document.querySelector("#unit").textContent.includes("ABSORB ON"),
       );
       await page.screenshot({ path: "/tmp/mobile.jpg" });
+      await page.setViewportSize({ width: 412, height: 830 });
+      await page.waitForSelector("#rotate.visible");
+      await page.setViewportSize({ width: 830, height: 412 });
+      await page.waitForSelector("#rotate", { state: "hidden" });
+      await click("Resume");
+      await page.waitForSelector("#task");
     } else {
       await page.screenshot({ path: "/tmp/pujo-open.jpg" });
       await page.keyboard.down("w");

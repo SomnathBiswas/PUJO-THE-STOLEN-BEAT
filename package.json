@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.1",
     "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/kalam": "^6.0.0",
     "@fontsource/noto-sans-bengali": "^6.0.0",
     "three": "^0.188.0"
   },

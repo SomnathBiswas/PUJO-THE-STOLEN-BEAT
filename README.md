@@ -4,6 +4,12 @@
 
 An original single-player, isometric stealth game for the Astra 6.3 Game Builders Challenge. The fictional syndicate is the adversary. Festival visitors and performers are civilians.
 
+## Opening comic and orientation
+
+Choose **Play** or Story chapter 1 to see the theft of the Sun Disc. Tap the art to advance, use the arrow keys to move between panels, press Space to pause playback or Escape to skip to the briefing. Reduced motion starts in manual mode.
+
+On phones and tablets, rotate to landscape. If the browser cannot lock the screen, turning upright pauses play. Turn sideways and tap Resume to continue.
+
 ## Run
 
 Use Node 24 and npm. From the project root run these commands as needed.
