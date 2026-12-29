@@ -3,6 +3,7 @@ import * as T from "three";
 import { Game } from "./game.ts";
 import { p, rng, height, dist, type Point } from "./world.ts";
 import { prefs, sounds } from "./sound.ts";
+const dotGeometry = new T.CircleGeometry(1, 14);
 const gem = new T.OctahedronGeometry(),
   rainMat = new T.PointsMaterial({
     color: 0xafdaff,
@@ -106,6 +107,7 @@ export class View {
   track = new T.Vector3();
   taxi = new T.Group();
   beacon = new T.Group();
+  lid = new T.Group();
   aim?: Point;
   focus = new T.Vector3();
   glows = new T.BufferGeometry();
@@ -415,8 +417,8 @@ export class View {
       }
     }
     for (const [n, x, z] of g.sources) {
-      make(x, 0.18, z, 0.84, 0.36, 0.84, 0x19304b, cyl);
-      make(x, 0.4, z, 0.76, 0.08, 0.76, cyan, cyl, true);
+      if (!g.guided) make(x, 0.18, z, 0.84, 0.36, 0.84, 0x19304b, cyl);
+      if (!g.guided) make(x, 0.4, z, 0.76, 0.08, 0.76, cyan, cyl, true);
       if (n === "Dhak") {
         const man = person(0xff971e);
         man.position.set(x, 0.01, z - 0.6);
@@ -607,6 +609,17 @@ export class View {
       scene.add(this.handoff);
     }
     scene.add(this.beacon);
+    this.lid = new T.Group();
+    this.lid.position.set(g.vault.x, 0.96, g.vault.z - 0.79);
+    for (const side of [-1, 1]) {
+      part(this.lid, side * 0.76, 0.62, 0.8, 0.07, 1.24, 0.07, cream);
+      part(this.lid, side * 0.76, 1.24, 0.8, 0.07, 0.08, 1.58, gold);
+      part(this.lid, 0, 1.24, 0.8 + side * 0.76, 1.58, 0.08, 0.07, gold);
+      part(this.lid, side * 0.76, 0.62, 1.56, 0.07, 1.24, 0.07, cream);
+    }
+    part(this.lid, 0, 0.3, 1.56, 0.42, 0.56, 0.1, blue);
+    part(this.lid, 0, 0.36, 1.63, 0.12, 0.12, 0.06, gold, orb, true);
+    scene.add(this.lid);
     this.taxi = new T.Group();
     this.car(this.taxi, 0, 0);
     scene.add(this.taxi);
@@ -795,7 +808,13 @@ export class View {
     if (g.acting > 0)
       this.hero.children[6].rotation.x =
         -1.45 * Math.sin((Math.PI * g.acting) / 0.3);
-    for (const [b, m] of this.doorMeshes) m.visible = !b.open;
+    for (const [b, m] of this.doorMeshes) {
+      if (!b.open) continue;
+      m.userData.opened ??= t;
+      const u = Math.min(1, (t - m.userData.opened) / 0.55);
+      m.visible = u < 1 && b.kind !== "Glass";
+      m.position.x = -(b.w + 0.2) * u * u * (3 - 2 * u);
+    }
     const glass = g.shattered.at(-1);
     this.shards.forEach((m, i) => {
       const u = glass ? t - glass.t : 1;
@@ -818,13 +837,22 @@ export class View {
       o.children[5].rotation.x = -1.2 + Math.cos(t * Math.PI * 4) * 0.6;
       o.children[6].rotation.x = -1.2 - Math.cos(t * Math.PI * 4) * 0.6;
     }
-    this.beacon.visible = !g.loot;
+    if (g.step === 3)
+      this.lid.rotation.x = Math.max(-1.7, this.lid.rotation.x - dt * 3);
+    const pickup = Math.min(1, (t - g.pickedAt) / 0.78);
+    this.beacon.visible = !g.loot || pickup < 1;
     this.beacon.position.set(
       g.vault.x,
       1.66 + 0.18 * Math.sin(3 * t),
       g.vault.z,
     );
     this.beacon.rotation.set(-0.55, 0.38 + 0.65 * Math.sin(t), 0);
+    if (g.loot) {
+      this.beacon.position.lerp(this.hero.position, pickup);
+      this.beacon.position.y += Math.sin(Math.PI * pickup) * 1.25 + pickup;
+      this.beacon.scale.setScalar(1 - pickup * 0.9);
+      this.beacon.rotation.y += pickup * 6;
+    }
     this.people.forEach((o, i) => {
       const s = i % 2 ? 1 : -1;
       o.position.x += dt * s * 0.7;
@@ -888,7 +916,13 @@ export class View {
       (o) => o instanceof T.Points && o.geometry === this.rain,
     )!.position.y = -((t * 8) % 12);
     let index = 0;
-    const circle = (a: Point, r: number, color: number, opacity = 1) => {
+    const circle = (
+      a: Point,
+      r: number,
+      color: number,
+      opacity = 1,
+      dot = false,
+    ) => {
       if (!this.rings[index]) {
         const m = new T.Mesh(
           ring,
@@ -903,6 +937,7 @@ export class View {
         this.rings.push(m);
       }
       const m = this.rings[index++];
+      m.geometry = dot ? dotGeometry : ring;
       m.visible = true;
       m.position.set(a.x, 0.09 + height(a), a.z);
       m.scale.setScalar(r);
@@ -916,9 +951,21 @@ export class View {
     (halo.material as T.MeshBasicMaterial).depthTest = false;
     if (g.absorb) circle(a, 0.78 + 0.11 * Math.sin(t * 8), cyan, 0.6);
     if (!g.loot) circle(g.vault, 2.4, g.step === 3 ? cyan : gold, 0.47);
-    if (g.tutorial === 3) circle(p(-5, 6), 0.7 + 0.21 * Math.sin(t * 5), gold);
+    if (!g.guided && g.tutorial === 3)
+      circle(p(-5, 6), 0.7 + 0.21 * Math.sin(t * 5), gold);
     if (g.level === 3 && !g.scanned) circle(p(-9, 1), 1.7, gold);
     if (g.loot) circle(g.exit, 1.55, 0x54fd91);
+    if (g.guided) {
+      const points = g.trail();
+      for (let j = 1; j < points.length; j++)
+        circle(
+          points[j],
+          0.16 + 0.04 * Math.sin(t * 5 - j),
+          g.loot ? 0x59ff99 : 0xffde77,
+          1,
+          true,
+        );
+    }
     const [goal, target] = g.waypoint;
     if (goal !== "Gate" && goal !== "Case")
       circle(

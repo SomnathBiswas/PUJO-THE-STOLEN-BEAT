@@ -20,9 +20,19 @@ For a clean install use `npm ci` instead of `npm install`. Open the address prin
 
 With the development server running, run `npm run browser` in a second terminal. Set CHROME to the Chromium executable if it isn't /usr/bin/chromium. To test the production build instead, run `npm run preview -- --host 127.0.0.1` then `URL=http://127.0.0.1:4173 npm run browser`.
 
-## First heist
+## First heist · Story
 
-1. Choose Play. Preview the three sounds in the briefing, then start the mission. Move toward the drummer just above the starting point. Press E to sample Dhak. Sample Door to the left and Tram near the rails. The three cyan stations inside the mansion also supply these tones.
+Choose Play and Start mission. Your goal is to get the Sun Disc out of the thief’s case and escape.
+
+1. Follow the gold dots to the main gate and then the hall door. Move with WASD or the joystick. Open doors with E or the on-screen action. Use C to crouch and avoid the orange sight cones. The dots show a path, not guard-free passage.
+2. Follow the dots to the case. Press E. Watch Bell, Drum and Knock light up and repeat the displayed order. Tap the buttons or use their number keys. Replay as needed. Guards and the clock pause during the puzzle. A wrong press lets you try again immediately.
+3. When the case opens, press E to take the disc. Follow the green dots to the exit and press E to escape.
+
+Story needs no samples or beat timing. Background drums are off by default. Enable them in Settings if desired. The whole puzzle works with sound muted.
+
+## Advanced heist · Ghost, Time Trial and Daily
+
+1. Choose Mission Select and one of the advanced modes. Preview the three sounds in the briefing, then start the mission. Move toward the drummer just above the starting point. Press E to sample Dhak. Sample Door to the left and Tram near the rails. The three cyan stations inside the mansion also supply these tones.
 2. Cross through the gate, break the western window, or climb the raised eastern terrace. Press E beside the barrier. Aim between beats. Guards in earshot are marked in orange. Project sounds away from yourself to turn them. Replenish any tones used for distractions.
 3. Cross on a loud beat. Stay out of orange cones. Break line of sight and change direction if spotted. The southern festival street is safe.
 4. Each sample reveals its position in the lock sequence. Read it on the map or press E near the locked case to hear the sequence. Aim at the ground by the gold case and release each required sound in order. Approach and press E to take the contents. A wrong note resets the lock and triggers an alarm.
@@ -52,7 +62,7 @@ Build and serve the contents of dist over HTTPS. Vite uses relative paths for su
 
 See DEVELOPMENT_STATUS.md for test scope and known limits, PROJECT_CONTEXT.md for architecture and ASSET_LICENSES.md for licensing.
 
-## Gold beat challenge
+## Gold beat challenge in advanced modes
 
 Aim for the gold section of the timing strip. With absorption off, open a perimeter barrier and an inner barrier on the downbeat. Near the case, tap the three numbered tones or press 1, 2 and 3 on successive downbeats. The slots refer to the discovered order, which changes with the seed. You can also project manually from cover. Each of these five timed actions adds 75 points once, with a maximum of one bonus per beat. Earn all five in a successful run to unlock In Time. Collecting the objective adds a faster roll to the percussion without moving the timing window.
 

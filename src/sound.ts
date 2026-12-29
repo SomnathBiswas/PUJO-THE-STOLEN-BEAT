@@ -67,7 +67,8 @@ export function masking(t: number) {
 }
 export const prefs = {
   master: 0.65,
-  music: 0.65,
+  music: 0.35,
+  drums: false,
   effects: 0.8,
   mute: false,
   visual: true,
@@ -186,12 +187,17 @@ export class AudioEngine {
       this.ctx.currentTime,
       0.012,
     );
-    this.music.gain.value = prefs.music * 0.71;
+    this.music.gain.value = prefs.drums ? prefs.music * 0.18 : 0;
     this.effects.gain.value = prefs.effects;
   }
   start(offset: number, escaping = false) {
     this.stop();
     this.mix();
+    if (!prefs.drums) {
+      this.escaping = escaping;
+      this.rain.gain.value = 0.06;
+      return;
+    }
     this.track = this.ctx.createBufferSource();
     this.escaping = escaping;
     this.track.buffer = escaping ? this.chaseDrums : this.drums;
@@ -254,7 +260,29 @@ export class AudioEngine {
       return;
     }
     switch (n) {
+      case "Pickup":
+        voice(390, 780, 0.36, 0.12);
+        voice(780, 780, 0.82, 0.1, 0.16);
+        voice(2400, 1300, 0.47, 0.055, 0, true);
+        break;
+      case "Unlock":
+        voice(1550, 510, 0.14, 0.24, 0, true);
+        voice(540, 210, 0.14, 0.21, 0.12);
+        voice(2020, 520, 0.23, 0.16, 0.14, true);
+        break;
+      case "Hinge":
+        voice(1800, 430, 0.16, 0.21, 0, true);
+        voice(330, 190, 0.65, 0.045, 0.07);
+        voice(820, 230, 0.72, 0.16, 0.06, true);
+        voice(132, 63, 0.33, 0.24, 0.38);
+        break;
+      case "Drum":
+        voice(158, 89, 0.52, 0.25);
+        voice(252, 152, 0.28, 0.09);
+        voice(900, 160, 0.18, 0.16, 0, true);
+        break;
       case "Dhak": {
+        gain.gain.value *= 0.27;
         const s = c.createBufferSource();
         s.buffer = this.drums;
         s.connect(gain);
@@ -289,7 +317,7 @@ export class AudioEngine {
       case "Cracker":
       case "Alarm":
         for (let i = 0; i < 3; i++) {
-          if (n === "Alarm") voice(510, 1060, 0.54, 0.27, i * 0.26);
+          if (n === "Alarm") voice(510, 830, 0.41, 0.105, i * 0.26);
           else {
             voice(120, 39, 0.59, 0.57, i * 0.16);
             voice(3600, 320, 0.63, 0.85, i * 0.16, true);
@@ -310,7 +338,7 @@ export class AudioEngine {
         voice(101, 61, 0.31, 0.32, 0.18);
         break;
       default: {
-        const v = n === "Run" ? 1 : 0.62;
+        const v = n === "Run" ? 0.68 : 0.38;
         voice(164 * factor, 71, 0.22, 0.27 * v);
         voice(1590 * factor, 330, 0.21, 0.27 * v, 0, true);
         if (factor >= 1.4) voice(735, 692, 0.29, 0.105, 0.025);

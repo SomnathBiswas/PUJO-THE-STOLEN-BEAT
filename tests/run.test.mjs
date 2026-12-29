@@ -3,7 +3,7 @@ import { dist, p } from "../src/world.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 function run(seed, level = 0) {
-  const g = new Game(level, seed, 1);
+  const g = new Game(level, seed, 1, 3);
   function walk(x, z) {
     for (let i = 0; i < 1100; i++) {
       let dx = x - g.player.x,
@@ -151,7 +151,7 @@ test("inspection replays the permutation and reveals missing clues", () => {
 });
 
 test("gold beat masks entry and scores only once per barrier group", () => {
-  const game = new Game(0, 52);
+  const game = new Game(0, 52, 1, 3);
   game.player = p(0, 10);
   game.tick(0.11);
   const baseline = game.score;
@@ -165,7 +165,7 @@ test("gold beat masks entry and scores only once per barrier group", () => {
   assert.equal(game.perfect.size, 1);
 });
 test("case rewards distinct beats and consumes every tone", () => {
-  const game = new Game(0, 42);
+  const game = new Game(0, 42, 1, 3);
   game.player = { ...game.vault };
   for (const tone of game.sequence) {
     game.capture(tone);

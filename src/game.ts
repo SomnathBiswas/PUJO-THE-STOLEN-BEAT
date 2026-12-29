@@ -3,7 +3,7 @@ import { Echo, sounds, masking } from "./sound.ts";
 import { Guard } from "./guard.ts";
 export const modes = ["Story", "Ghost", "Time Trial", "Daily"];
 export const targets = [
-  "Artifact",
+  "Sun Disc",
   "Museum ledger",
   "Courier cipher",
   "Shipment manifest",
@@ -133,7 +133,96 @@ export class Game {
       .slice(this.step)
       .filter((n) => !this.echo.bag.includes(n));
   }
+  get guided() {
+    return this.mode === 0;
+  }
+  get goalName() {
+    return this.level === 0
+      ? "Recover the stolen Sun Disc"
+      : "Recover the " + targets[this.level].toLowerCase();
+  }
+  get guide(): [string, Point, string] {
+    const a = this.player;
+    if (this.loot) return ["Escape", this.exit, "Reach the green exit"];
+    const entrance = (kind: string) =>
+      this.world.blocks.find((b) => b.kind === kind)!;
+    const gate = entrance("Gate"),
+      door = entrance("Door");
+    if (a.z > 9 && !gate.open)
+      return ["Main gate", p(0, 10), "Open the main gate"];
+    if (this.level === 2 && !this.scanned)
+      return ["Courier", this.courier, "Scan the moving courier"];
+    if (this.level === 3 && !this.scanned)
+      return ["Power relay", p(-9, 1), "Switch on the power relay"];
+    if (a.z > -4 && !door.open)
+      return ["Hall door", p(0, -3), "Open the door across the courtyard"];
+    if (this.level === 1 && !this.docs)
+      return ["Witness file", this.paper, "Collect the witness file"];
+    if (this.step === 3)
+      return [
+        targets[this.level],
+        this.vault,
+        "Take the " + targets[this.level],
+      ];
+    if (dist(a, this.vault) < 2)
+      return [
+        "Locked case",
+        this.vault,
+        this.ready
+          ? "Solve the case puzzle"
+          : "Wait for ferry · " + Math.ceil(16 - (this.t % 16)) + "s",
+      ];
+    return [
+      "Locked case",
+      this.vault,
+      "Find the thief’s case in the " +
+        (this.vault.x < 0 ? "west" : "east") +
+        " room",
+    ];
+  }
+  routeKey = "";
+  route: Point[] = [];
+  trail() {
+    const [, target] = this.guide;
+    const k = [this.player.x, this.player.z, target.x, target.z]
+      .map(Math.round)
+      .join("/");
+    if (this.routeKey !== k) {
+      this.routeKey = k;
+      this.route = this.world.path(this.player, target, (v) =>
+        this.level === 0 && v.z <= -8 && v.z >= -15 && Math.abs(v.x) < 6
+          ? 5
+          : 0,
+      );
+    }
+    return this.route;
+  }
+  pickedAt = -10;
+  puzzleKey(n: string) {
+    if (
+      !this.guided ||
+      this.loot ||
+      this.step === 3 ||
+      !this.ready ||
+      dist(this.player, this.vault) >= 2
+    )
+      return false;
+    if (n !== this.sequence[this.step]) {
+      this.step = 0;
+      return false;
+    }
+    this.step++;
+    if (this.step === 3) {
+      this.wave(this.vault, 3, 0xffcd66);
+      this.tell("Unlocked · take the " + targets[this.level]);
+    }
+    return true;
+  }
   get waypoint(): [string, Point] {
+    if (this.guided) {
+      const [name, point] = this.guide;
+      return [name, point];
+    }
     if (this.loot) return ["Extract", this.exit];
     if (this.tutorial <= 1) return ["Dhaki", p(-2, 13)];
     if (this.tutorial === 3) return ["Lure", p(-5, 6)];
@@ -152,12 +241,14 @@ export class Game {
     );
   }
   get objective() {
+    if (this.guided) return this.guide[2];
     if (this.loot) return "Extract at the green beacon";
     if (!this.entered) return "Enter the restricted grounds";
     if (this.level === 1 && !this.docs) return "Find the witness file";
     if (this.level === 2 && !this.scanned) return "Intercept the courier";
     if (this.level === 3 && !this.scanned) return "Restore power at the relay";
-    if (this.missing.length) return "Sample " + this.missing.join(" · ");
+    if (!this.guided && this.missing.length)
+      return "Sample " + this.missing.join(" · ");
     if (this.level === 4 && this.step < 3)
       return this.t % 16 > 10
         ? "Ferry in " + Math.ceil(16 - (this.t % 16)) + "s"
@@ -211,7 +302,7 @@ export class Game {
     this.waves.push({ ...a, r, t: this.t, color });
   }
   noise(n: string, a: Point, project = false, factor = 1) {
-    this.play(n, a, false, factor);
+    this.play(n === "Door" && !project ? "Hinge" : n, a, false, factor);
     const radius = sounds[n][1] * factor;
     this.wave(a, radius, project ? 0x43ffff : 0xffb035);
     for (const g of this.guards) {
@@ -273,11 +364,26 @@ export class Game {
     } else if (s === "Collect file") this.docs = true;
     else if (s === "Scan courier" || s === "Restore power") this.scanned = true;
     else if (s === "Retrieve") {
+      if (this.guided && this.level === 0) {
+        for (const barrier of this.world.blocks)
+          if (
+            ["Glass", "Vault"].includes(barrier.kind) &&
+            (barrier.z < 0 || barrier.x * this.exit.x > 0)
+          )
+            barrier.open = true;
+        this.routeKey = "";
+      }
       this.loot = true;
+      this.pickedAt = this.t;
+      this.play("Pickup", this.player);
       this.guards.push(
         new Guard("Elite", [p(0, 6), p(0, -6)], this.difficulty),
       );
-      this.tell("Reinforcements inbound");
+      this.tell(
+        this.guided
+          ? targets[this.level] + " recovered · follow the green trail"
+          : "Reinforcements inbound",
+      );
     } else if (s === "Inspect lock") {
       this.sequence.forEach((n, i) => {
         this.known.add(n);
@@ -291,9 +397,10 @@ export class Game {
     } else {
       const b = this.nearBlock()!;
       b.open = true;
+      this.routeKey = "";
       if (this.onBeat && !this.absorb) {
         this.play(
-          s === "Glass" ? "Glass" : s === "Vault" ? "Run" : "Door",
+          s === "Glass" ? "Glass" : s === "Vault" ? "Run" : "Hinge",
           this.player,
         );
         this.sync(b.z > 0 ? "perimeter" : "hall", b);
@@ -387,7 +494,7 @@ export class Game {
     const beat = Math.floor(this.t * 4);
     if (beat !== this.last) {
       this.last = beat;
-      if (beat % 8 === 0)
+      if (!this.guided && beat % 8 === 0)
         for (const [n, x, z] of this.sources)
           if (n === "Dhak") this.wave(p(x, z), 3, 0xffcd66);
       if (
@@ -396,15 +503,15 @@ export class Game {
       )
         this.play("Danger", this.player);
       if (beat % 48 === 20) {
-        this.play("Crowd", p(4, 14));
+        if (!this.guided) this.play("Crowd", p(4, 14));
         this.boost = 1.6;
       }
       if (beat % 64 === 32 + (this.seed % 8)) {
-        this.play("Cracker", p(0, 9));
+        if (!this.guided) this.play("Cracker", p(0, 9));
         this.boost = 0.85;
-        this.wave(p(0, 9), 12, 0xff8950);
+        if (!this.guided) this.wave(p(0, 9), 12, 0xff8950);
       }
-      if (beat % 60 === 10) this.play("Tram", p(6, 18));
+      if (!this.guided && beat % 60 === 10) this.play("Tram", p(6, 18));
     }
     this.mask = Math.max(masking(this.t), this.boost > 0 ? 0.85 : 0);
     const a = this.player,
@@ -469,6 +576,7 @@ export class Game {
     return this.t % 2 < 0.32;
   }
   sync(key: string, where: Point) {
+    if (this.guided) return;
     if (this.perfect.has(key) || this.lastSync === Math.floor(this.t / 2))
       return;
     this.lastSync = Math.floor(this.t / 2);

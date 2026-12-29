@@ -89,7 +89,7 @@ export class World {
         return false;
     return true;
   }
-  path(a: Point, b: Point) {
+  path(a: Point, b: Point, penalty?: (q: Point) => number) {
     const node = (x: number, z: number, g = 0) => ({
       x,
       z,
@@ -113,12 +113,17 @@ export class World {
         [1, 0],
         [-1, 0],
       ]) {
-        const v = node(q.x + dx, q.z + dz, q.g + 1),
+        const v = node(
+            q.x + dx,
+            q.z + dz,
+            q.g + 1 + (penalty?.(p(q.x + dx, q.z + dz)) ?? 0),
+          ),
           k = key(v);
         if (
           Math.abs(v.x) > 16 ||
           Math.abs(v.z) > 20 ||
           this.hit(v) ||
+          (penalty && Math.abs(height(v) - height(q)) > 1) ||
           v.g >= (cost.get(k) ?? Infinity)
         )
           continue;

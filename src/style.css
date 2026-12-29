@@ -785,3 +785,153 @@ article {
   border-color: #ff6b51;
   color: #ffb497;
 }
+#hud.guided
+  :is(
+    #beat,
+    #unit,
+    #bag,
+    [data-id="Mix"],
+    [data-id="Aim"],
+    [data-id="Absorb"]
+  ) {
+  display: none;
+}
+#hud.guided #task b {
+  display: inline-block;
+  color: #ffda89;
+  letter-spacing: 0.015em;
+  font: 700 clamp(14px, 1.4vw, 22px) Cinzel;
+  margin-bottom: 4px;
+}
+#hud.guided #tip {
+  bottom: 5% !important;
+  letter-spacing: 0.035em;
+  border-color: #ffcb7255;
+}
+#hud.guided #use {
+  top: 67%;
+  font-size: 1.1em;
+  color: #171526;
+  background: #ffd082;
+  box-shadow: 0 3px 14px #0008;
+  padding: 8px 16px;
+  border-radius: 4px;
+}
+#hud.guided #labels span {
+  padding: 4px 9px;
+  border: 1px solid #fdd47780;
+}
+#hud.guided #labels span:not(.compass) {
+  font-size: 1em;
+}
+.lock {
+  text-align: center;
+}
+article:has(.lock) {
+  padding: clamp(14px, 4vw, 36px);
+  text-align: center;
+  border-color: #ffcf796e;
+  background: radial-gradient(ellipse at top, #1b3545, #051021 78%);
+}
+.lock .pads,
+.lock .pattern {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.lock .pattern span {
+  background: #112538;
+  border: 1px solid #ffffff28;
+  padding: 10px 0;
+}
+.lock .pattern .done {
+  color: #84ffd6;
+  border-color: #62dcab;
+}
+.feedback {
+  min-height: 60px;
+  display: grid;
+  align-items: center;
+  color: var(--gold);
+}
+.lock .pads button {
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 2px;
+  border: 1px solid #6daaba80;
+  border-radius: 8px;
+  background: #192e41;
+  color: #faebd6;
+  font-size: clamp(13px, 3.4vw, 18px);
+}
+.lock .pads svg {
+  height: 36px;
+  width: 36px;
+  color: var(--cyan);
+}
+.lock .pads .lit,
+.lock .pads button:active {
+  background: #ffca6d;
+  color: #171426;
+  box-shadow: 0 0 24px #e99e464f;
+  transform: translateY(-4px);
+}
+.lock .pads .lit svg {
+  color: inherit;
+}
+.lock .pads {
+  margin-bottom: 14px;
+}
+.lock [data-id="Replay"] {
+  color: var(--cyan);
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #hud.guided #tip {
+    bottom: 21% !important;
+    max-width: 78%;
+  }
+  #hud.guided #touch button {
+    font-size: 16px;
+    min-width: 46px;
+    min-height: 46px;
+  }
+  #hud.guided #touch div {
+    width: 145px;
+  }
+  #hud.guided #task {
+    max-width: 62%;
+  }
+  #hud.guided #status {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  #hud.guided #tip {
+    bottom: 4% !important;
+    max-width: 44%;
+  }
+  #hud.guided #use {
+    top: 63%;
+  }
+}
+.lock .pattern {
+  gap: 22px;
+}
+.lock .pattern span {
+  position: relative;
+}
+.lock .pattern span:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -19px;
+  color: var(--gold);
+}
+.lock .pattern .next {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+@media (pointer: coarse) {
+  .lock .pads small {
+    display: none;
+  }
+}

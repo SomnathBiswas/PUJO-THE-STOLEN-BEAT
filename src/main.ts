@@ -1,3 +1,4 @@
+import { lockMarkup, setupLock } from "./lock";
 import { chapters } from "./story";
 import "./style.css";
 import { View } from "./view";
@@ -71,7 +72,23 @@ function select(name: string, options: string[], v: number) {
 function artwork(i: number) {
   return `<div class="still" style="--frame:${i * 25}%"><span>CHAPTER 0${i + 1} &nbsp; / &nbsp; 05</span></div>`;
 }
+let lockInput: ReturnType<typeof setupLock>;
 function brief() {
+  if (mode === 0) {
+    const [night, story] = chapters[level];
+    panel(
+      titles[level],
+      `${artwork(level)}<strong>${night}</strong>
+ <p>${level === 0 ? "A thief has hidden the stolen Sun Disc in a locked case inside the Rajbari. Get it back before the guards catch you." : story}</p>
+ <div class="orders"><b>01</b><span>Follow the gold dots. Stay out of the guards’ orange cones.</span>
+ <b>02</b><span>At the case, copy the three flashing buttons. Sound is optional.</span>
+ <b>03</b><span>Take the ${targets[level]} and follow the green dots to escape.</span></div>
+ ${btn("Start mission", "Launch", true)}${btn("Main menu")}`,
+      false,
+    );
+    return;
+  }
+
   const [night, story] = chapters[level];
   panel(
     titles[level],
@@ -97,6 +114,7 @@ function start(seed = Date.now()) {
   el("scene").style.visibility = "visible";
   root.innerHTML = `<div id="hud"><div id="labels"></div><div id="task" class="panel"></div><div id="status" class="panel"></div><div id="beat" class="panel"></div><div id="unit" class="panel"></div><div id="bag" data-id="Inventory" class="panel"></div><div id="tip" class="panel"></div><div id="use" data-id="E"></div><div class="panel" id="notice"></div><canvas width="340" height="440" id="map" data-id="Map"></canvas>
  <section id="touch"><span id="stick">✥</span><div>${["C", "Sprint", "Absorb", "E", "Aim", "Mix"].map((n) => btn(n)).join("")}</div></section></div>`;
+  el("hud").classList.toggle("guided", g.guided);
   resume();
   view.draw(g, 0.1);
   hud();
@@ -139,19 +157,30 @@ function finish() {
   panel(
     win && level === 4 ? "Case closed" : g.finished,
     `${win ? artwork(level) : ""}<strong>${titles[level]} · ${time(g.t)}</strong><h3>${win ? rank + " · " + s + " pts" : "Try another approach"}</h3>
- <p>${win ? chapters[level][2] : g.finished === "Time expired" ? "Store the three tones before crossing the perimeter." : "Use a lure between beats. Crouch and break sight behind cover."}</p><p><b>On beat &nbsp; ${g.perfect.size} / 5 &nbsp; +${g.perfect.size * 75} pts</b><br>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction</p>
+ <p>${win ? chapters[level][2] : g.finished === "Time expired" ? "Store the three tones before crossing the perimeter." : g.guided ? "Crouch with C. Wait for a guard to turn before crossing the orange cone." : "Use a lure between beats. Crouch and break sight behind cover."}</p>${g.guided ? `<p>${g.step === 3 ? "✓" : "○"} Case unlocked &nbsp; ${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${win ? "✓" : "○"} Escaped<br>Detections ${g.alerts} · Personal best ${stats[id] || "—"}` : `<p><b>On beat &nbsp; ${g.perfect.size} / 5 &nbsp; +${g.perfect.size * 75} pts</b><br>Personal best &nbsp; ${stats[id] || "—"}<br>Captured ${g.captures} · Released ${g.releases} · Distracted ${g.distractions.size}<br>Detections ${g.alerts} · Overloads ${g.overloads} · Alarms ${g.alarms}<br>${g.loot ? "✓" : "○"} ${targets[level]} &nbsp; ${g.docs ? "✓" : "○"} File &nbsp; ${win ? "✓" : "○"} Extraction`}</p>
  ${(win && level < 4 ? btn("Next mission", "Next", true) : "") + btn("Retry", "Retry", !win) + btn(mode === 3 ? "Replay daily" : "New randomized mission", "New") + btn("Main menu")}</article>`,
     false,
   );
 }
 function act(id: string) {
+  if (page === "Case lock") {
+    lockInput(id);
+    return;
+  }
+  if (
+    active &&
+    g.guided &&
+    (["Absorb", "Mix", "Inventory", "Aim", "Skip"].includes(id) ||
+      id.startsWith("tone"))
+  )
+    return;
+
   if (id === "mute") {
     prefs.mute = !prefs.mute;
     save();
     home();
   }
   if (id === "Play") {
-    audio.play("Dhak");
     brief();
   }
   if (id === "Launch") start();
@@ -196,13 +225,13 @@ function act(id: string) {
       ["master", "music", "effects", "zoom"]
         .map(
           (n) =>
-            `<label>${n.toUpperCase()}<input id="${n}" type="range" min="${n === "zoom" ? 18 : 0}" max="${n === "zoom" ? 34 : 1}" step=".05" value="${prefs[n]}"></label>`,
+            `<label>${n === "music" ? "DRUM VOLUME" : n.toUpperCase()}<input id="${n}" type="range" min="${n === "zoom" ? 18 : 0}" max="${n === "zoom" ? 34 : 1}" step=".05" value="${prefs[n]}"></label>`,
         )
         .join("") +
-        ["mute", "visual"]
+        ["mute", "drums", "visual"]
           .map(
             (n) =>
-              `<label>${n === "visual" ? "Visual sound waves" : "Mute"}<input type="checkbox" id="${n}" ${prefs[n] ? "checked" : ""}></label>`,
+              `<label>${n === "visual" ? "Visual sound waves" : n === "drums" ? "Background drums (optional)" : "Mute all sounds"}<input type="checkbox" id="${n}" ${prefs[n] ? "checked" : ""}></label>`,
           )
           .join("") +
         select(
@@ -230,6 +259,13 @@ function act(id: string) {
         .map(([k, n]) => `<p>${stats[k] ? "◆" : "◇"} &nbsp; ${n}</p>`)
         .join(""),
     );
+  if (id === "How to Play" && mode === 0) {
+    panel(
+      "Story controls",
+      "<p>Follow the gold dots to the thief’s case. Walk with WASD or the left joystick. Press E or tap the on-screen action to open doors. Use C to crouch and avoid orange sight cones.</p><p>At the case, repeat the flashing pattern. Press E to take the item. Follow the green dots and press E at the exit.</p><p>Story needs no sound collection. Ghost, Time Trial and Daily modes use the advanced sound inventory.</p>",
+    );
+    return;
+  }
   if (id === "How to Play")
     panel(
       id,
@@ -299,8 +335,22 @@ function act(id: string) {
       g.tell("Selected · " + n);
     }
   }
+  if (id === "E" && g.guided && g.prompt === "Inspect lock") {
+    if (!g.ready) {
+      g.tell(g.guide[2]);
+      return;
+    }
+    panel("Case lock", lockMarkup(), false);
+    lockInput = setupLock(g, audio, () => {
+      g.cool = 0;
+      resume();
+    });
+    return;
+  }
   if (id === "E") {
-    if (!g.prompt) g.tell("Move closer to a marker");
+    if (g.guided && (!g.prompt || g.prompt.startsWith("Sample")))
+      g.tell(g.guide[2]);
+    else if (!g.prompt) g.tell("Move closer to a marker");
     else g.interact();
   }
   if (id === "C") {
@@ -352,6 +402,11 @@ root.onclick = (e) => {
 onkeydown = (e) => {
   const k = e.key.toLowerCase();
   if (e.repeat) return;
+  if (page === "Case lock") {
+    if (k === "escape") act("Leave");
+    if (["1", "2", "3"].includes(k)) act("pad" + (+k - 1));
+    return;
+  }
   if (page && document.querySelector('[data-id="Launch"]') && k === "enter") {
     e.preventDefault();
     act("Launch");
@@ -420,7 +475,7 @@ onpointerdown = (e) => {
     return;
   }
   if (target.closest("[data-id]")) return;
-  if (e.button === 2) {
+  if (e.button === 2 && !g.guided) {
     aim = true;
     view.aim = projected(e.clientX, e.clientY);
   }
@@ -466,7 +521,7 @@ onpointermove = (e) => {
 onpointerup = onpointercancel = (e) => {
   if (page) return;
   if (el("stick").hasPointerCapture(e.pointerId)) stick = p(0, 0);
-  if (e.button === 2) {
+  if (e.button === 2 && !g.guided) {
     aim = false;
     view.aim = undefined;
   }
@@ -507,7 +562,10 @@ function hud() {
     "Reach the inner hall",
   ];
   const code = g.code;
-  if (map || g.loot || g.step === 3 || (g.tutorial !== 7 && !close))
+  if (
+    !g.guided &&
+    (map || g.loot || g.step === 3 || (g.tutorial !== 7 && !close))
+  )
     el("tip").innerHTML = map
       ? `Gold case · Green exit · Cyan samples<br>${code}<br>◇ No detection · No overload · Under 4 min`
       : g.tutorial < 7
@@ -522,24 +580,65 @@ function hud() {
         : !g.loot
           ? `Case · ${code} · ${g.step === 3 ? "E to retrieve" : "Aim at ◆ · release in order"}`
           : "Return to the green circle · E";
-  if (!map && !g.loot && g.step < 3 && (g.tutorial === 7 || close)) {
+  if (
+    !g.guided &&
+    !map &&
+    !g.loot &&
+    g.step < 3 &&
+    (g.tutorial === 7 || close)
+  ) {
     const toneMarkup = `<div class="tones">${g.sequence.map((n, i) => btn((i < g.step ? "✓" : String(i + 1)) + " · " + (g.known.has(n) ? n : "?"), "tone" + i).replace('class=""', 'class="' + (g.echo.bag.includes(n) ? "stored" : "") + (i === g.step ? " next" : "") + '"')).join("")}</div><small>${close ? (touch ? "Tap a tone" : "Press 1, 2, 3") + " in order on separate beats" : g.missing.length ? "Sample missing tones · follow the gold ring" : "Approach the gold case or project from cover"}</small>`;
     if (el("tip").innerHTML !== toneMarkup) el("tip").innerHTML = toneMarkup;
   }
   el("notice").textContent = g.t < g.until ? g.note : "";
   el("use").textContent = g.prompt ? "E · " + g.prompt : "";
+  const [target, q] = g.waypoint;
+  if (g.guided) {
+    const action: Record<string, string> = {
+      Gate: "Open gate",
+      Door: "Open hall door",
+      Glass: "Break window",
+      Vault: "Climb over",
+      Retrieve: "Take " + targets[level],
+      Extract: "Escape",
+      "Inspect lock": "Solve case puzzle",
+      "Collect file": "Collect file",
+      "Scan courier": "Scan courier",
+      "Restore power": "Restore power",
+    };
+    const use = action[g.prompt];
+    el("task").innerHTML =
+      `<b>${g.loot ? "Escape with the " + targets[level] : g.goalName}</b><br>${g.guide[2]}`;
+    el("tip").textContent = map
+      ? "You are white · follow the ring"
+      : g.loot
+        ? "Follow the green dots to safety"
+        : close
+          ? "Repeat the three lights to unlock the case"
+          : !g.entered
+            ? touch
+              ? "Move with the joystick · follow the gold dots"
+              : "WASD to move · follow the gold dots"
+            : g.crouch
+              ? "Crouching · avoid orange cones"
+              : "C to crouch · avoid orange cones";
+    el("use").textContent = use ? (touch ? "Tap · " : "E · ") + use : "";
+    if (g.guards.some((o) => o.state === "Chase"))
+      el("tip").textContent = "Run behind cover to lose the guards";
+  }
   let labels = "";
   function label(q: Point, s: string, color = "var(--cyan)", h = 1) {
     const v = view.project(q, h);
     labels += `<span style="left:${v.x}px;top:${v.z}px;color:${color}">${s}</span>`;
   }
-  for (const [n, x, z] of g.sources)
-    if (!g.loot && (dist(a, p(x, z)) < 7 || g.missing.includes(n)))
-      label(
-        p(x, z),
-        (g.known.has(n) ? g.sequence.indexOf(n) + 1 + " · " : "◉ ") + n,
-        g.missing.includes(n) ? "var(--cyan)" : "#b1c5de",
-      );
+  if (!g.guided)
+    for (const [n, x, z] of g.sources)
+      if (!g.loot && (dist(a, p(x, z)) < 7 || g.missing.includes(n)))
+        label(
+          p(x, z),
+          (g.known.has(n) ? g.sequence.indexOf(n) + 1 + " · " : "◉ ") + n,
+          g.missing.includes(n) ? "var(--cyan)" : "#b1c5de",
+        );
   const listening = view.aim ? g.listeners(view.aim) : [];
   if (view.aim) {
     const ok = dist(a, view.aim) <= 15 && !g.world.hit(view.aim, 0.05);
@@ -563,17 +662,19 @@ function hud() {
         o.meter ? "#ff7068" : "orange",
         2.4,
       );
-  if (!g.loot) label(g.vault, "◆ " + targets[level], "gold", 2.5);
-  if (!g.docs) label(g.paper, "▤ File", "white");
-  if (g.tutorial === 3) label(p(-5, 6), "◎ Lure", "orange", 0);
-  if (level === 2 && !g.scanned) label(g.courier, "Courier", "orange");
-  if (level === 3 && !g.scanned) label(p(-9, 1), "Relay", "orange");
-  if (g.loot) label(g.exit, "Extraction", "#78ff99");
-  for (const b of g.world.blocks)
-    if (!b.open && ["Glass", "Door", "Vault", "Gate"].includes(b.kind))
-      label(b, b.kind, "#ffdb8e", 2.3);
-  if (dist(a, p(9, 14)) < 10) label(p(9, 14), "চায়ের দোকান", "white", 3.5);
-  const [target, q] = g.waypoint;
+  if (!g.guided) {
+    if (!g.loot) label(g.vault, "◆ " + targets[level], "gold", 2.5);
+    if (!g.docs) label(g.paper, "▤ File", "white");
+    if (g.tutorial === 3) label(p(-5, 6), "◎ Lure", "orange", 0);
+    if (level === 2 && !g.scanned) label(g.courier, "Courier", "orange");
+    if (level === 3 && !g.scanned) label(p(-9, 1), "Relay", "orange");
+    if (g.loot) label(g.exit, "Extraction", "#78ff99");
+    for (const b of g.world.blocks)
+      if (!b.open && ["Glass", "Door", "Vault", "Gate"].includes(b.kind))
+        label(b, b.kind, "#ffdb8e", 2.3);
+    if (dist(a, p(9, 14)) < 10) label(p(9, 14), "চায়ের দোকান", "white", 3.5);
+  } else if (dist(a, q) > 1.7)
+    label(q, target, g.loot ? "#72ffa0" : "#ffdb88", 2.6);
   const v = view.project(q, 1);
   const dx = v.x - innerWidth / 2,
     dz = v.z - innerHeight / 2;
@@ -603,12 +704,18 @@ function hud() {
     ctx.fill();
   }
   for (const o of g.guards) dot(o, "tomato");
-  if (!g.loot) dot(g.vault, "gold", 1);
-  if (!g.docs) dot(g.paper, "white");
-  for (const [, x, z] of g.sources) dot(p(x, z), "cyan", 0.35);
-  if (level === 2 && !g.scanned) dot(g.courier, "orange", 0.8);
-  if (level === 3 && !g.scanned) dot(p(-9, 1), "orange", 0.8);
-  dot(g.exit, "lime", 1);
+  if (!g.guided) {
+    if (!g.loot) dot(g.vault, "gold", 1);
+    if (!g.docs) dot(g.paper, "white");
+    for (const [, x, z] of g.sources) dot(p(x, z), "cyan", 0.35);
+    if (level === 2 && !g.scanned) dot(g.courier, "orange", 0.8);
+    if (level === 3 && !g.scanned) dot(p(-9, 1), "orange", 0.8);
+    dot(g.exit, "lime", 1);
+  } else {
+    for (const point of g.trail())
+      dot(point, g.loot ? "#72ffa0" : "gold", 0.19);
+    dot(q, g.loot ? "#72ffa0" : "gold", 0.7);
+  }
   ctx.strokeStyle = "#ffe8ae";
   ctx.lineWidth = 0.18;
   ctx.beginPath();

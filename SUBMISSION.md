@@ -8,9 +8,13 @@ In the silence between drumbeats, one tram bell can turn a patrol. On the downbe
 
 Five chapters follow an undercover investigator from a North Kolkata mansion to a river ferry. Flashbacks identify the thieves. Each operation reshuffles the sound sequence, evidence, escape point and patrols. Ghost mode challenges players to escape unseen, and the daily seed lets friends compare routes.
 
-## A short live demo
+## Story introduction
 
-1. Select **Play** and **Preview sounds**. Listen for the difference between the drum, the paired knock and the tram bell.
+Play begins with a single theft. Follow the gold trail, avoid the guards and repeat the thief’s three flashing symbols. Take the Sun Disc, then follow the green trail to freedom. No audio recognition or inventory management is required.
+
+## A short live demo of advanced mode
+
+1. Select **Mission Select**, choose **Daily**, then **Briefing** and **Preview sounds**. Listen for the difference between the drum, the paired knock and the tram bell.
 2. Start the mission. Move toward the Dhaki and press **E**. Crouch with **C**. Hold the right mouse button over the orange lure and wait until a guard is in earshot. Left-click to spend the sample.
 3. Point out the guard turning. Cross to the gate and use **E** when the moving line hits gold. The entry earns 75 points and makes no noise for the guards.
 4. Collect the three tones inside. The randomized order appears one clue at a time. Reach the case and play positions 1, 2 and 3 on successive gold beats. Collect the disc with **E**.

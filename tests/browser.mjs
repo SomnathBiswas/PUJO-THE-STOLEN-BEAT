@@ -49,8 +49,12 @@ try {
     await click("Settings");
     assert(await page.isChecked("#mute"));
     await page.uncheck("#mute");
+    assert(!(await page.isChecked("#drums")));
+    await page.check("#drums");
     await click("Back");
-    await click("Play");
+    await click("Mission Select");
+    await page.selectOption("#Mode", "3");
+    await click("Begin");
     if (!mobile) await page.screenshot({ path: "/tmp/brief.jpg" });
     await click("Listen");
     await page.waitForFunction(() => window.peak > 0.01);

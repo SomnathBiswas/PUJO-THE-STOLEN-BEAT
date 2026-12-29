@@ -17,3 +17,7 @@ src/story.ts holds the five briefings and mission outcomes. Sound discovery is s
 ## Presentation and timing
 
 The gold scoring window spans the first 320 ms of each two-second drum cycle. Game.sync limits points by stage and cycle. The longer masking window still applies outside the scoring window. The escape percussion keeps the same phase and adds offbeat hits. src/paving.ts draws a seeded ground texture at scene initialization. The chapter artwork is a five-panel sheet with frames at 25 percent CSS background-position intervals. Reduced motion disables the opening camera move.
+
+## Guided Story update
+
+Game.guided applies to Story only. Game.guide returns a marker, its location and the immediate action. Game.trail caches grid routes. Story mode skips the sample inventory and opens src/lock.ts at the case. The simulation pauses while the visual puzzle runs. Game.puzzleKey validates each press. The optional background drum loop is disabled by default for all modes. Advanced modes keep the projection and timing systems. Run node tests/story-browser.mjs with the Vite dev server for the muted Story UI integration. It positions the player at the case and exit. tests/story.test.mjs separately walks the route from spawn.
